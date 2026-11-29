@@ -45,21 +45,30 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
             return Clean(ListOf(content, "reviewPlatforms").Concat(published));
         }
 
-        /// <summary>Visible when the piece belongs to no platform yet, or shares one with the member.</summary>
+        /// <summary>
+        /// A contact sees a piece only when it belongs to a platform they hold. A piece that belongs to no platform is
+        /// hidden from every contact until an admin assigns one, so nothing can leak across platforms by accident.
+        /// </summary>
         public static bool IsVisible(IReadOnlyCollection<string> piecePlatforms, IReadOnlyCollection<string> memberPlatforms) =>
-            piecePlatforms.Count == 0 || piecePlatforms.Any(memberPlatforms.Contains);
+            piecePlatforms.Any(memberPlatforms.Contains);
 
         public sealed record Handover(bool Ok, string? Code, List<string> Platforms);
 
         /// <summary>
-        /// The platforms a piece is handed over for. When none are named, the platforms the provider was already sent
-        /// to are used (possibly none). Naming one the provider was not sent to, or an unknown one, is refused.
+        /// The platforms a piece is handed over for. They have to be named, unless the profile was sent to exactly one
+        /// platform (then that one is used). Naming one the profile was not sent to, or an unknown one, is refused.
         /// </summary>
         public static Handover ChooseHandover(IEnumerable<string?>? requested, Func<string, bool> sentTo)
         {
             var named = (requested ?? Enumerable.Empty<string?>()).Where(r => !string.IsNullOrWhiteSpace(r)).ToList();
 
-            if (named.Count == 0) return new(true, null, Platforms.All.Where(sentTo).ToList());
+            if (named.Count == 0)
+            {
+                var sent = Platforms.All.Where(sentTo).ToList();
+
+                // Guessing between two platforms could show a piece to the wrong people, so the admin has to choose.
+                return sent.Count == 1 ? new(true, null, sent) : new(false, sent.Count == 0 ? "no_platform_sent" : "platform_required", new());
+            }
 
             if (named.Any(r => !Platforms.IsValid(r!.Trim().ToLowerInvariant()))) return new(false, "invalid_platform", new());
 
@@ -68,6 +77,22 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
 
             return new(true, null, chosen);
         }
+
+        /// <summary>Setting a piece's platforms directly: the same checks, and an empty list is allowed (it hides the piece).</summary>
+        public static Handover ChooseAssignment(IEnumerable<string?>? requested, Func<string, bool> sentTo)
+        {
+            var named = (requested ?? Enumerable.Empty<string?>()).Where(r => !string.IsNullOrWhiteSpace(r)).ToList();
+            if (named.Count == 0) return new(true, null, new());
+
+            return ChooseHandover(named, sentTo);
+        }
+
+        /// <summary>
+        /// A person belongs to one platform. Anyone invited to another platform than the one they already hold is
+        /// refused, so access never carries over from one platform to the other.
+        /// </summary>
+        public static bool ConflictsWithHeld(IEnumerable<string> heldPlatforms, string invitedPlatform) =>
+            heldPlatforms.Any(held => !string.Equals(held, invitedPlatform, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>The members who should get a piece: everybody when it has no platform, otherwise those who share one.</summary>
         public static bool ShouldReceive(IReadOnlyCollection<string> handoverPlatforms, IReadOnlyCollection<string> memberPlatforms) =>

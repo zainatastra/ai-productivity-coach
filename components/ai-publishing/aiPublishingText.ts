@@ -518,6 +518,9 @@ export const GATE_REASONS: Record<string, Pair> = {
 };
 
 export const EXTRA_ERRORS: Record<string, Pair> = {
+  platform_required: { de: "Bitte wählen Sie die Plattform, für die dieses Stück bestimmt ist.", en: "Please choose the platform this piece is for." },
+  no_platform_sent: { de: "Senden Sie das Profil zuerst an eine Plattform.", en: "Send the profile to a platform first." },
+  already_on_other_platform: { de: "Diese Person hat schon Zugang auf der anderen Plattform. Entfernen Sie diesen zuerst oder verwenden Sie eine andere E-Mail-Adresse.", en: "This person already has access on the other platform. Remove that access first or use another email address." },
   no_company_access_on_platform: { de: "Für diese Plattform hat noch niemand Zugang. Laden Sie zuerst einen Kontakt dafür ein.", en: "Nobody has access on that platform yet. Invite a contact for it first." },
   confirm_required: { de: "Bitte bestätigen Sie die Umwandlung.", en: "Please confirm the conversion." },
   admin_account: { de: "Ein Administrator-Konto kann nicht als Unternehmenskonto verwendet werden.", en: "An administrator account cannot be used as a company account." },

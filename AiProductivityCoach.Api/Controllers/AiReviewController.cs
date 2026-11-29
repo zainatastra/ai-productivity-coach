@@ -131,6 +131,10 @@ namespace AiProductivityCoach.Api.Controllers
             if (!PlatformAccess.IsSentTo(data, platform!))
                 return Error(409, "not_sent_to_platform", "Send the profile to this platform first.");
 
+            // A person belongs to one platform: someone who already has access on the other one cannot be invited here.
+            if (PlatformScope.ConflictsWithHeld(await _members.PlatformsHeldByEmailAsync(email), platform!))
+                return Error(409, "already_on_other_platform", "This person already has access on the other platform. Remove that access first or use another email address.");
+
             var (id, token) = await _invitations.CreateAsync(providerId, email, platform!, actor.UserId);
             var link = _mailer.InviteLink(token);
 
@@ -280,6 +284,45 @@ namespace AiProductivityCoach.Api.Controllers
 
                 return Ok(new { status = ContentStatus.CompanyReview, emailed, failed });
             });
+        }
+
+        public class PlatformsDto
+        {
+            public List<string>? Platforms { get; set; }
+        }
+
+        /// <summary>
+        /// Sets which platforms a piece is for. Company contacts only see pieces that belong to their platform, so this is
+        /// also how an older piece (without a platform) is made visible to the right contacts. An empty list hides it.
+        /// </summary>
+        [HttpPut("content/{contentId}/platforms")]
+        public async Task<IActionResult> SetPlatforms(string contentId, [FromBody] PlatformsDto? request)
+        {
+            var actor = Actor;
+            if (actor == null || !actor.IsAdmin) return Unauthorized();
+
+            var doc = await _store.GetAsync(contentId);
+            if (doc == null) return Error(404, "content_not_found", "Content not found.");
+
+            var data = doc.ToDictionary();
+            var providerId = FirestoreApi.GetString(data, "providerId");
+            var provider = await ProviderAsync(providerId);
+            var providerData = provider?.ToDictionary() ?? new Dictionary<string, object>();
+
+            var choice = PlatformScope.ChooseAssignment(request?.Platforms, platform => PlatformAccess.IsSentTo(providerData, platform));
+            if (!choice.Ok) return Error(choice.Code == "invalid_platform" ? 400 : 409, choice.Code!, "This piece cannot be assigned to that platform.");
+
+            await _firestore.Collection(AiCollections.Content).Document(contentId).UpdateAsync(new Dictionary<string, object>
+            {
+                ["reviewPlatforms"] = choice.Platforms.Count > 0 ? choice.Platforms : (object)FieldValue.Delete
+            });
+
+            await _audit.LogAsync(actor, AuditActions.ContentPlatformsChanged, providerId, contentId, null,
+                new Dictionary<string, object> { ["platforms"] = string.Join(",", choice.Platforms) });
+
+            // What it belongs to now also includes any platform it was already published to.
+            var updated = new Dictionary<string, object>(data) { ["reviewPlatforms"] = choice.Platforms };
+            return Ok(new { scopePlatforms = PlatformScope.PiecePlatforms(updated) });
         }
 
         [HttpPost("content/{contentId}/decision")]

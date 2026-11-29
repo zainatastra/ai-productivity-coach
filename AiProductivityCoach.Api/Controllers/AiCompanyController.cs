@@ -554,6 +554,10 @@ namespace AiProductivityCoach.Api.Controllers
             if (!string.Equals(info.Email, actor.Email.Trim(), StringComparison.OrdinalIgnoreCase))
                 return Error(403, "wrong_account", "This invitation was sent to a different email address.");
 
+            // A person belongs to one platform: access on the other one is never added to it.
+            if (PlatformScope.ConflictsWithHeld(await _members.PlatformsHeldAsync(actor.UserId), info.Platform))
+                return Error(409, "platform_mismatch", "This person already has access on the other platform.");
+
             if (!await _invitations.MarkAcceptedAsync(info.Id, actor.UserId))
                 return Error(409, "invalid_invitation", "This invitation was already used.");
 

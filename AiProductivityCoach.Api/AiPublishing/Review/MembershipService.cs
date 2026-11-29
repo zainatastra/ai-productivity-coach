@@ -66,6 +66,23 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
             return (true, PlatformScope.MemberPlatforms(snap.ToDictionary()));
         }
 
+        /// <summary>The platforms a person (by email) already holds, in any provider.</summary>
+        public async Task<List<string>> PlatformsHeldByEmailAsync(string email)
+        {
+            var snapshot = await Members.WhereEqualTo("email", email).Limit(20).GetSnapshotAsync();
+
+            return snapshot.Documents
+                .Select(doc => doc.ToDictionary())
+                .Where(data => FirestoreApi.GetString(data, "status") == "active")
+                .SelectMany(PlatformScope.MemberPlatforms)
+                .Distinct()
+                .ToList();
+        }
+
+        /// <summary>The platforms a person (by account) already holds, in any provider.</summary>
+        public async Task<List<string>> PlatformsHeldAsync(string uid) =>
+            (await MembershipsOfAsync(uid)).SelectMany(m => m.Platforms).Distinct().ToList();
+
         /// <summary>Every provider the person is an active member of, with the platforms they hold there.</summary>
         public async Task<List<(string ProviderId, List<string> Platforms)>> MembershipsOfAsync(string uid)
         {

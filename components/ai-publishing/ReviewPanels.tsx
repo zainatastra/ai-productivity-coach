@@ -283,7 +283,7 @@ export function ReviewTab(props: {
   const [comment, setComment] = useState("");
   const [note, setNote] = useState("");
   const [notify, setNotify] = useState(true);
-  // Which platforms a handed-over piece is for; null = all the ones the profile was sent to.
+  // The platform choice for this piece; null = what it currently is (or the single platform the profile was sent to).
   const [handoverPlatforms, setHandoverPlatforms] = useState<string[] | null>(null);
   const [decision, setDecision] = useState<null | "request_changes" | "reject">(null);
   const [busy, setBusy] = useState("");
@@ -316,13 +316,32 @@ export function ReviewTab(props: {
   };
 
   const sentPlatforms = (["eyeric", "midrange"] as const).filter((p) => data?.sentTo?.[p]);
-  const chosenPlatforms = handoverPlatforms ?? [...sentPlatforms];
+  const currentPlatforms = data?.scopePlatforms || [];
+  // Platforms it was already published to cannot be taken away here.
+  const publishedOn = (["eyeric", "midrange"] as const).filter((p) => (data?.publishedVersions?.[p] ?? 0) > 0);
+  const chosenPlatforms = handoverPlatforms ?? (currentPlatforms.length > 0 ? [...currentPlatforms] : sentPlatforms.length === 1 ? [...sentPlatforms] : []);
+  const platformsChanged = [...chosenPlatforms].sort().join() !== [...currentPlatforms].sort().join();
 
   const togglePlatform = (platform: string) =>
     setHandoverPlatforms(chosenPlatforms.includes(platform) ? chosenPlatforms.filter((p) => p !== platform) : [...chosenPlatforms, platform]);
 
+  const savePlatforms = async () => {
+    setBusy("platforms");
+    setError("");
+    setInfo("");
+    const res = await api(`/api/ai/content/${contentId}/platforms`, { method: "PUT", body: JSON.stringify({ platforms: chosenPlatforms }) });
+    setBusy("");
+
+    if (!res.ok) { setError(errorOf(res, lang)); return; }
+
+    setHandoverPlatforms(null);
+    setInfo(t("ho_saved"));
+    await load();
+    props.onChanged();
+  };
+
   const handover = () =>
-    act("handover", `/api/ai/content/${contentId}/send-to-company`, { notify, note, platforms: sentPlatforms.length > 0 ? chosenPlatforms : [] },
+    act("handover", `/api/ai/content/${contentId}/send-to-company`, { notify, note, platforms: chosenPlatforms },
       () => { setNote(""); setHandoverPlatforms(null); setInfo(t("statusChanged")); });
 
   const decide = (kind: "approve" | "request_changes" | "reject" | "reopen") =>
@@ -371,6 +390,29 @@ export function ReviewTab(props: {
         )}
       </div>
 
+      <div className="aip-review-action" style={{ marginBottom: 14 }}>
+        <strong>{t("ho_for")}</strong>
+        {sentPlatforms.length === 0 ? (
+          <div className="aip-meta" style={{ marginTop: 6 }}>{t("ho_noPlatform")}</div>
+        ) : (
+          <>
+            <div className="aip-row wrap" style={{ margin: "8px 0 4px" }}>
+              {sentPlatforms.map((p) => (
+                <label key={p} className="aip-checkbox" style={{ margin: 0 }} title={publishedOn.includes(p) ? t("ho_publishedHere") : undefined}>
+                  <input type="checkbox" checked={chosenPlatforms.includes(p)} disabled={locked || !!busy || publishedOn.includes(p)} onChange={() => togglePlatform(p)} />
+                  <span>{t(`platform_${p}` as RKey)}</span>
+                </label>
+              ))}
+              <button className="aip-btn ghost" onClick={savePlatforms} disabled={locked || !!busy || !platformsChanged}>
+                {busy === "platforms" ? <Loader2 size={13} className="aip-spin" /> : <Check size={13} />}
+                <span>{t("ho_save")}</span>
+              </button>
+            </div>
+            <div className="aip-meta">{chosenPlatforms.length === 0 ? `${t("ho_chooseOne")} ${t("ho_hidden")}` : t("ho_scopeHelp")}</div>
+          </>
+        )}
+      </div>
+
       {status === "company_review" && <div className="aip-banner warn"><span>{t("waitingCompany")}</span></div>}
 
       {/* actions by status */}
@@ -380,28 +422,12 @@ export function ReviewTab(props: {
           <p className="aip-help" style={{ margin: "4px 0 8px" }}>{t("sendToCompanyHelp")}</p>
           <label className="aip-label">{t("handoverNote")}</label>
           <textarea className="aip-input aip-area" rows={2} maxLength={1500} value={note} disabled={locked || !!busy} onChange={(e) => setNote(e.target.value)} />
-          <div className="aip-label" style={{ marginTop: 10 }}>{t("ho_for")}</div>
-          {sentPlatforms.length === 0 ? (
-            <div className="aip-meta">{t("ho_noPlatform")}</div>
-          ) : (
-            <>
-              <div className="aip-row wrap" style={{ margin: "0 0 4px" }}>
-                {sentPlatforms.map((p) => (
-                  <label key={p} className="aip-checkbox" style={{ margin: 0 }}>
-                    <input type="checkbox" checked={chosenPlatforms.includes(p)} disabled={locked || !!busy} onChange={() => togglePlatform(p)} />
-                    <span>{t(`platform_${p}` as RKey)}</span>
-                  </label>
-                ))}
-              </div>
-              <div className="aip-meta">{chosenPlatforms.length === 0 ? t("ho_chooseOne") : t("ho_scopeHelp")}</div>
-            </>
-          )}
           <label className="aip-checkbox" style={{ margin: "8px 0" }}>
             <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Mail size={13} /> {t("notifyByMail")}</span>
           </label>
           <div className="aip-row wrap" style={{ margin: 0 }}>
-            <button className="aip-btn" onClick={handover} disabled={locked || !!busy || (sentPlatforms.length > 0 && chosenPlatforms.length === 0)}>
+            <button className="aip-btn" onClick={handover} disabled={locked || !!busy || chosenPlatforms.length === 0}>
               {busy === "handover" ? <Loader2 size={13} className="aip-spin" /> : <Send size={13} />}
               <span>{t("sendToCompany")}</span>
             </button>

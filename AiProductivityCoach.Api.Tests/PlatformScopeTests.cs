@@ -77,47 +77,77 @@ namespace AiProductivityCoach.Api.Tests
     public class VisibilityTests
     {
         [Theory]
-        [InlineData(new string[0], new[] { "eyeric" }, true)]                   // belongs to no platform: everybody sees it
-        [InlineData(new string[0], new string[0], true)]
         [InlineData(new[] { "midrange" }, new[] { "midrange" }, true)]
         [InlineData(new[] { "midrange" }, new[] { "eyeric" }, false)]           // a different platform: hidden
-        [InlineData(new[] { "midrange" }, new string[0], false)]                // no platform at all: only unscoped pieces
-        [InlineData(new[] { "eyeric", "midrange" }, new[] { "midrange" }, true)]
-        [InlineData(new[] { "midrange" }, new[] { "eyeric", "midrange" }, true)] // holds both: sees both
-        public void AContactSeesAPieceOnlyWhenTheyShareAPlatformWithIt(string[] piece, string[] member, bool visible) =>
+        [InlineData(new[] { "eyeric" }, new[] { "midrange" }, false)]           // and the other way round
+        [InlineData(new[] { "eyeric", "midrange" }, new[] { "midrange" }, true)] // a piece for both platforms
+        [InlineData(new[] { "eyeric", "midrange" }, new[] { "eyeric" }, true)]
+        [InlineData(new string[0], new[] { "eyeric" }, false)]                  // no platform on the piece: hidden from everyone
+        [InlineData(new string[0], new[] { "midrange" }, false)]
+        [InlineData(new string[0], new string[0], false)]
+        [InlineData(new[] { "midrange" }, new string[0], false)]                // a contact without any platform sees nothing
+        public void AContactSeesAPieceOnlyWhenItBelongsToTheirPlatform(string[] piece, string[] member, bool visible) =>
             Assert.Equal(visible, PlatformScope.IsVisible(piece, member));
+
+        [Fact]
+        public void APieceOnOnePlatform_IsNeverSeenByTheOtherPlatformsContact()
+        {
+            var midrangeOnly = new[] { "midrange" };
+
+            Assert.True(PlatformScope.IsVisible(midrangeOnly, new[] { "midrange" }));
+            Assert.False(PlatformScope.IsVisible(midrangeOnly, new[] { "eyeric" }));
+            Assert.False(PlatformScope.ShouldReceive(midrangeOnly, new[] { "eyeric" }));   // and does not get the email either
+        }
+    }
+
+    public class OnePlatformPerPersonTests
+    {
+        [Theory]
+        [InlineData(new string[0], "midrange", false)]                 // holds nothing yet: free to be invited
+        [InlineData(new[] { "midrange" }, "midrange", false)]          // same platform again (another provider): fine
+        [InlineData(new[] { "eyeric" }, "midrange", true)]             // already on EY ERIC: cannot also be on MIDRANGE
+        [InlineData(new[] { "midrange" }, "eyeric", true)]             // ...and the other way round
+        [InlineData(new[] { "eyeric", "midrange" }, "eyeric", true)]   // anything that is not the invited platform conflicts
+        [InlineData(new[] { "EYERIC" }, "eyeric", false)]              // case does not matter
+        public void ApersonBelongsToOnePlatform(string[] held, string invited, bool conflicts) =>
+            Assert.Equal(conflicts, PlatformScope.ConflictsWithHeld(held, invited));
     }
 
     public class HandoverChoiceTests
     {
-        private static bool Sent(string p) => p == "eyeric";   // the profile was sent to EY ERIC only
+        private static bool SentToEyEric(string p) => p == "eyeric";                 // sent to EY ERIC only
+        private static bool SentToBoth(string p) => p is "eyeric" or "midrange";
 
         [Fact]
-        public void NamingNothing_UsesThePlatformsTheProfileWasSentTo()
+        public void NamingNothing_WhenSentToExactlyOnePlatform_UsesThatOne()
         {
-            var result = PlatformScope.ChooseHandover(null, Sent);
+            var result = PlatformScope.ChooseHandover(null, SentToEyEric);
 
             Assert.True(result.Ok);
             Assert.Equal(new[] { "eyeric" }, result.Platforms);
         }
 
         [Fact]
-        public void NamingNothing_WhenNothingWasSent_MeansNoPlatform()
+        public void NamingNothing_WhenSentToBoth_MustBeChosen()
         {
-            var result = PlatformScope.ChooseHandover(Array.Empty<string>(), _ => false);
+            var result = PlatformScope.ChooseHandover(Array.Empty<string>(), SentToBoth);
 
-            Assert.True(result.Ok);
-            Assert.Empty(result.Platforms);
+            Assert.False(result.Ok);
+            Assert.Equal("platform_required", result.Code);
         }
 
         [Fact]
+        public void NamingNothing_WhenSentToNothing_IsRefused() =>
+            Assert.Equal("no_platform_sent", PlatformScope.ChooseHandover(null, _ => false).Code);
+
+        [Fact]
         public void AChosenPlatformThatWasSent_IsAccepted() =>
-            Assert.Equal(new[] { "eyeric" }, PlatformScope.ChooseHandover(new[] { "EyEric" }, Sent).Platforms);
+            Assert.Equal(new[] { "midrange" }, PlatformScope.ChooseHandover(new[] { "MidRange" }, SentToBoth).Platforms);
 
         [Fact]
         public void APlatformTheProfileWasNotSentTo_IsRefused()
         {
-            var result = PlatformScope.ChooseHandover(new[] { "midrange" }, Sent);
+            var result = PlatformScope.ChooseHandover(new[] { "midrange" }, SentToEyEric);
 
             Assert.False(result.Ok);
             Assert.Equal("not_sent_to_platform", result.Code);
@@ -125,10 +155,27 @@ namespace AiProductivityCoach.Api.Tests
 
         [Fact]
         public void AnUnknownPlatform_IsRefused() =>
-            Assert.Equal("invalid_platform", PlatformScope.ChooseHandover(new[] { "twitter" }, Sent).Code);
+            Assert.Equal("invalid_platform", PlatformScope.ChooseHandover(new[] { "twitter" }, SentToEyEric).Code);
 
         [Fact]
         public void BlankEntriesAreIgnored() =>
-            Assert.Equal(new[] { "eyeric" }, PlatformScope.ChooseHandover(new[] { "", " " }, Sent).Platforms);
+            Assert.Equal(new[] { "eyeric" }, PlatformScope.ChooseHandover(new[] { "", " " }, SentToEyEric).Platforms);
+
+        [Fact]
+        public void SettingPlatformsDirectly_CanClearThemToHideAPiece()
+        {
+            var result = PlatformScope.ChooseAssignment(Array.Empty<string>(), SentToBoth);
+
+            Assert.True(result.Ok);
+            Assert.Empty(result.Platforms);
+        }
+
+        [Fact]
+        public void SettingPlatformsDirectly_StillRefusesUnsentOrUnknownOnes()
+        {
+            Assert.Equal("not_sent_to_platform", PlatformScope.ChooseAssignment(new[] { "midrange" }, SentToEyEric).Code);
+            Assert.Equal("invalid_platform", PlatformScope.ChooseAssignment(new[] { "twitter" }, SentToEyEric).Code);
+            Assert.Equal(new[] { "eyeric", "midrange" }, PlatformScope.ChooseAssignment(new[] { "midrange", "eyeric" }, SentToBoth).Platforms);
+        }
     }
 }

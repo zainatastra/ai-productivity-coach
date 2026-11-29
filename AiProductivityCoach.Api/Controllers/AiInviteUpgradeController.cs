@@ -73,6 +73,10 @@ namespace AiProductivityCoach.Api.Controllers
                 ? new Dictionary<string, object>(record.CustomClaims)
                 : new Dictionary<string, object>();
 
+            // A person belongs to one platform: access on the other one is never added to it.
+            if (PlatformScope.ConflictsWithHeld(await _members.PlatformsHeldAsync(uid), info.Platform))
+                return Error(409, "platform_mismatch", "This person already has access on the other platform.");
+
             if (!InviteAccounts.CanGetCompanyAccess(role))
                 return Error(409, "already_company_account", "This account already is a company account. Please accept the invitation normally.");
 
