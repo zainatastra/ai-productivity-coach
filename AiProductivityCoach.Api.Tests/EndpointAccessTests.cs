@@ -62,6 +62,9 @@ namespace AiProductivityCoach.Api.Tests
             // secret-link preview of a profile (the link itself is the secret; rate limited)
             "AiProfilePreviewController.Get",
 
+            // MIDRANGE preview data: called by the MIDRANGE site only (shared key + signed link, rate limited per link)
+            "MidrangePreviewController.Get",
+
             // older public feature that asks the AI for the "Mach mich produktiv" answer; NOT rate limited yet
             "ProductivityController.HandleProductivity"
         };

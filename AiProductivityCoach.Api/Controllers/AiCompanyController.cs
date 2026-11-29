@@ -6,6 +6,7 @@ using AiProductivityCoach.Api.AiPublishing.Booking;
 using AiProductivityCoach.Api.AiPublishing.Content;
 using AiProductivityCoach.Api.AiPublishing.Domain;
 using AiProductivityCoach.Api.AiPublishing.Jobs;
+using AiProductivityCoach.Api.AiPublishing.Preview;
 using AiProductivityCoach.Api.AiPublishing.Media;
 using AiProductivityCoach.Api.AiPublishing.Review;
 using AiProductivityCoach.Api.AiPublishing.Services;
@@ -23,11 +24,7 @@ namespace AiProductivityCoach.Api.Controllers
     [Authorize(Policy = "PublisherOnly")]
     public class AiCompanyController : AiControllerBase
     {
-        private static readonly string[] VisibleStatuses =
-        {
-            ContentStatus.CompanyReview, ContentStatus.PendingAdminReview, ContentStatus.ChangesRequested,
-            ContentStatus.Rejected, ContentStatus.Approved, ContentStatus.Published
-        };
+        private static readonly string[] VisibleStatuses = CompanyVisibility.Statuses;
 
         private static readonly string[] CommentStatuses =
         {
@@ -54,6 +51,7 @@ namespace AiProductivityCoach.Api.Controllers
         private readonly PricingStore _pricing;
         private readonly BookingStore _bookings;
         private readonly InvitationMailer _mailer;
+        private readonly MidrangePreviewService _preview;
 
         public AiCompanyController(
             FirestoreDb firestore,
@@ -69,8 +67,10 @@ namespace AiProductivityCoach.Api.Controllers
             ContentRevisionService revisions,
             PricingStore pricing,
             BookingStore bookings,
-            InvitationMailer mailer)
+            InvitationMailer mailer,
+            MidrangePreviewService preview)
         {
+            _preview = preview;
             _revisions = revisions;
             _pricing = pricing;
             _bookings = bookings;
@@ -124,6 +124,27 @@ namespace AiProductivityCoach.Api.Controllers
             return (doc, providerId, status, null);
         }
 
+        public class PreviewLinkDto
+        {
+            public string? ProviderId { get; set; }
+        }
+
+        /// <summary>
+        /// The link to this person's MIDRANGE preview page. Made fresh each time, so a lost link is never a problem; only
+        /// a person who has MIDRANGE access to that provider gets one.
+        /// </summary>
+        [HttpPost("preview-link")]
+        public async Task<IActionResult> PreviewLink([FromBody] PreviewLinkDto? request)
+        {
+            var actor = Actor;
+            if (actor == null || actor.Role != AiRoles.CompanyPublisher) return Unauthorized();
+
+            if (!_preview.Ready) return Error(503, "preview_not_available", "The preview is not available yet.");
+
+            var url = await _preview.CreateUrlAsync(request?.ProviderId ?? string.Empty, actor.UserId);
+            return url == null ? Error(404, "preview_not_found", "There is no preview for you.") : Ok(new { url });
+        }
+
         // ───────────── overview ─────────────
 
         [HttpGet("me")]
@@ -136,7 +157,7 @@ namespace AiProductivityCoach.Api.Controllers
             foreach (var (id, platforms) in await _members.MembershipsOfAsync(actor.UserId))
                 providers.Add(new { id, name = await ProviderNameAsync(id), platforms });
 
-            return Ok(new { email = actor.Email, providers });
+            return Ok(new { email = actor.Email, providers, previewReady = _preview.Ready });
         }
 
         [HttpGet("contents")]
@@ -565,7 +586,9 @@ namespace AiProductivityCoach.Api.Controllers
             await _audit.LogAsync(actor, AuditActions.InvitationAccepted, info.ProviderId, null, null,
                 new Dictionary<string, object> { ["invitationId"] = info.Id, ["existingAccount"] = true });
 
-            return Ok(new { providerId = info.ProviderId, providerName = await ProviderNameAsync(info.ProviderId) });
+            var previewUrl = info.Platform == Platforms.Midrange ? await _preview.CreateUrlAsync(info.ProviderId, actor.UserId) : null;
+
+            return Ok(new { providerId = info.ProviderId, providerName = await ProviderNameAsync(info.ProviderId), previewUrl });
         }
 
         private async Task<IActionResult> Guard(Func<Task<IActionResult>> action)

@@ -5,6 +5,7 @@ using AiProductivityCoach.Api.AiPublishing.Acquisition;
 using AiProductivityCoach.Api.AiPublishing.Content;
 using AiProductivityCoach.Api.AiPublishing.Domain;
 using AiProductivityCoach.Api.AiPublishing.Pdf;
+using AiProductivityCoach.Api.AiPublishing.Preview;
 using AiProductivityCoach.Api.AiPublishing.Review;
 using AiProductivityCoach.Api.AiPublishing.Services;
 
@@ -30,6 +31,7 @@ namespace AiProductivityCoach.Api.Controllers
         private readonly ContentPdfBuilder _pdfs;
         private readonly ILogger<AiReviewController> _logger;
         private readonly IReadOnlyDictionary<string, ICompanyPublishAdapter> _publishAdapters;
+        private readonly MidrangePreviewService _preview;
 
         public AiReviewController(
             FirestoreDb firestore,
@@ -41,8 +43,10 @@ namespace AiProductivityCoach.Api.Controllers
             AiAuditService audit,
             ContentPdfBuilder pdfs,
             ILogger<AiReviewController> logger,
-            IEnumerable<ICompanyPublishAdapter> publishAdapters)
+            IEnumerable<ICompanyPublishAdapter> publishAdapters,
+            MidrangePreviewService preview)
         {
+            _preview = preview;
             _publishAdapters = publishAdapters.ToDictionary(a => a.Platform);
             _firestore = firestore;
             _invitations = invitations;
@@ -103,6 +107,7 @@ namespace AiProductivityCoach.Api.Controllers
                 invitations = await _invitations.ListAsync(providerId),
                 members = await _members.ListAsync(providerId),
                 emailConfigured = _mailer.IsConfigured,
+                previewReady = _preview.Ready,
                 sentTo = PlatformAccess.SentStates(provider.ToDictionary())
             });
         }
@@ -167,6 +172,34 @@ namespace AiProductivityCoach.Api.Controllers
 
             await _audit.LogAsync(actor, AuditActions.InvitationRevoked, providerId, null, null,
                 new Dictionary<string, object> { ["invitationId"] = invitationId });
+
+            return NoContent();
+        }
+
+        /// <summary>A fresh MIDRANGE preview link for one of the company's contacts (to hand to them yourself).</summary>
+        [HttpPost("providers/{providerId}/members/{uid}/preview-link")]
+        public async Task<IActionResult> MemberPreviewLink(string providerId, string uid)
+        {
+            var actor = Actor;
+            if (actor == null || !actor.IsAdmin) return Unauthorized();
+
+            if (!_preview.Ready) return Error(503, "preview_not_available", "The preview is not available yet.");
+
+            var url = await _preview.CreateUrlAsync(providerId, uid);
+            return url == null ? Error(404, "preview_not_found", "This person has no MIDRANGE access.") : Ok(new { url });
+        }
+
+        /// <summary>Cancels every preview link already given to this contact.</summary>
+        [HttpPost("providers/{providerId}/members/{uid}/preview-revoke")]
+        public async Task<IActionResult> RevokeMemberPreviewLinks(string providerId, string uid)
+        {
+            var actor = Actor;
+            if (actor == null || !actor.IsAdmin) return Unauthorized();
+
+            if (!await _preview.RevokeAsync(providerId, uid)) return Error(404, "member_not_found", "This person has no access.");
+
+            await _audit.LogAsync(actor, AuditActions.PreviewLinksRevoked, providerId, null, null,
+                new Dictionary<string, object> { ["uid"] = uid });
 
             return NoContent();
         }

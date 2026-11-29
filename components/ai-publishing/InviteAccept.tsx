@@ -30,6 +30,8 @@ function InviteContent() {
   const [done, setDone] = useState<null | "created" | "accepted">(null);
   const [signingIn, setSigningIn] = useState(false);
   const [existingPassword, setExistingPassword] = useState("");
+  // Where a MIDRANGE contact goes after accepting: the preview of their page on the MIDRANGE site (when it is switched on).
+  const [previewUrl, setPreviewUrl] = useState("");
   // The role of the signed-in account (from its token): undefined while it is being read.
   const [role, setRole] = useState<string | undefined>(undefined);
 
@@ -106,7 +108,7 @@ function InviteContent() {
         const info = access.ok ? await access.json().catch(() => null) : null;
 
         if (info?.authenticated && info.role === "publisher" && info.status === "active") {
-          window.location.assign("/publisher/ai-review");
+          window.location.assign(data?.previewUrl || "/publisher/ai-review");
           return;
         }
       } catch {
@@ -118,6 +120,15 @@ function InviteContent() {
     } finally {
       setBusy(false);
     }
+  };
+
+  // After accepting, a MIDRANGE contact is taken to the preview of their page; the button stays as a fallback.
+  const goAfterAccept = (url?: string) => {
+    setDone("accepted");
+    if (!url) return;
+
+    setPreviewUrl(url);
+    setTimeout(() => window.location.assign(url), 1500);
   };
 
   const acceptExisting = async () => {
@@ -135,7 +146,7 @@ function InviteContent() {
       const data = await res.json().catch(() => null);
 
       if (!res.ok) { setError(res.status === 401 || res.status === 403 ? t("c_err_session") : errorText(data?.code)); return; }
-      setDone("accepted");
+      goAfterAccept(data?.previewUrl);
     } catch {
       setError(t("c_err_network"));
     } finally {
@@ -178,7 +189,7 @@ function InviteContent() {
       if (!res.ok) { setError(res.status === 401 ? t("c_err_session") : errorText(data?.code)); return; }
 
       await user.getIdToken(true);   // fresh token: it carries the new company flag
-      setDone("accepted");
+      goAfterAccept(data?.previewUrl);
     } catch {
       setError(t("c_err_network"));
     } finally {
@@ -311,7 +322,14 @@ function InviteContent() {
         {done === "accepted" && (
           <>
             <p className="iv-ok"><Check size={16} /> <span>{t("i_accepted")}</span></p>
-            <a className="iv-btn" href="/publisher/ai-review"><span>{t("i_openReview")}</span></a>
+            {previewUrl && (
+              <>
+                <p className="iv-hint" style={{ fontSize: 13.5 }}>{t("pv_help")}</p>
+                <a className="iv-btn" href={previewUrl}><span>{t("pv_open")}</span></a>
+                <div style={{ height: 10 }} />
+              </>
+            )}
+            <a className={previewUrl ? "iv-hint" : "iv-btn"} style={previewUrl ? { display: "block", textAlign: "center" } : undefined} href="/publisher/ai-review"><span>{t("i_openReview")}</span></a>
           </>
         )}
       </div>

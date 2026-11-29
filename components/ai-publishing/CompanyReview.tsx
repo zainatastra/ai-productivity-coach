@@ -67,6 +67,8 @@ export default function CompanyReview() {
   const [listType, setListType] = useState("");
   const [listPlatform, setListPlatform] = useState("");
   const [editing, setEditing] = useState(false);
+  // The providers this person belongs to (and whether the MIDRANGE preview is switched on): for the "open preview" button.
+  const [me, setMe] = useState<{ previewReady: boolean; providers: { id: string; name: string; platforms: string[] }[] } | null>(null);
   const [editDirty, setEditDirty] = useState(false);
   const [detail, setDetail] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -130,6 +132,24 @@ export default function CompanyReview() {
     const timer = setTimeout(() => { void loadList(); }, 0);
     return () => clearTimeout(timer);
   }, [user, loadList]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const timer = setTimeout(async () => {
+      const res = await api("/api/ai/company/me");
+      if (res.ok) setMe({ previewReady: !!res.data.previewReady, providers: res.data.providers || [] });
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [user, api]);
+
+  const openPreview = async (providerId: string) => {
+    const res = await api("/api/ai/company/preview-link", { method: "POST", body: JSON.stringify({ providerId }) });
+    if (!res.ok) { setError(errorText(res)); return; }
+
+    window.open(res.data.url, "_blank", "noopener");
+  };
 
   const open = async (id: string) => {
     openId.current = id;
@@ -513,6 +533,12 @@ export default function CompanyReview() {
   return shell(
     <>
       {error && <div className="cr-error">{error}</div>}
+      {me?.previewReady && me.providers.filter((p) => p.platforms.includes("midrange")).map((p) => (
+        <div key={p.id} className="cr-card" style={{ padding: 16 }}>
+          <p className="cr-help" style={{ margin: "0 0 10px" }}>{p.name}: {t("pv_help")}</p>
+          <button className="cr-btn" onClick={() => openPreview(p.id)}><span>{t("pv_open")}</span></button>
+        </div>
+      ))}
       {rows === null ? (
         <div className="cr-card"><Loader2 size={16} className="cr-spin" /> <span>{t("c_loading")}</span></div>
       ) : rows.length === 0 ? (

@@ -38,6 +38,10 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
 
                 var platforms = PlatformScope.Merge(active ? PlatformScope.MemberPlatforms(existing) : Enumerable.Empty<string>(), platform);
 
+                // Preview links carry this number. A brand-new entry gets a new one, so links from before an earlier
+                // removal can never come back to life when the same person is added again.
+                var previewEpoch = active ? FirestoreApi.GetLong(existing, "previewEpoch", 0) : DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
                 tx.Set(docRef, new Dictionary<string, object>
                 {
                     ["providerId"] = providerId,
@@ -47,6 +51,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
                     ["platform"] = platforms.FirstOrDefault() ?? platform,
                     ["platforms"] = platforms,
                     ["invitationId"] = invitationId,
+                    ["previewEpoch"] = previewEpoch,
                     ["status"] = "active",
                     ["createdAt"] = active && existing.TryGetValue("createdAt", out var created) && created != null
                         ? created

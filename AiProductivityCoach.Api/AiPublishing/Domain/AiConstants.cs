@@ -148,6 +148,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Domain
         public const string AdminRoleGranted = "ADMIN_ROLE_GRANTED";
         public const string CompanyAccessAdded = "COMPANY_ACCESS_ADDED";
         public const string ContentPlatformsChanged = "CONTENT_PLATFORMS_CHANGED";
+        public const string PreviewLinksRevoked = "PREVIEW_LINKS_REVOKED";
         public const string EmailTemplateSaved = "EMAIL_TEMPLATE_SAVED";
         public const string EmailTemplateReset = "EMAIL_TEMPLATE_RESET";
         public const string EmailSenderChanged = "EMAIL_SENDER_CHANGED";

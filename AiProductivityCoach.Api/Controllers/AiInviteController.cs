@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using AiProductivityCoach.Api.AiPublishing.Content;
 using AiProductivityCoach.Api.AiPublishing.Domain;
+using AiProductivityCoach.Api.AiPublishing.Preview;
 using AiProductivityCoach.Api.AiPublishing.Review;
 using AiProductivityCoach.Api.AiPublishing.Security;
 using AiProductivityCoach.Api.AiPublishing.Services;
@@ -26,11 +27,13 @@ namespace AiProductivityCoach.Api.Controllers
         private readonly MembershipService _members;
         private readonly InvitationMailer _mailer;
         private readonly AiAuditService _audit;
+        private readonly MidrangePreviewService _preview;
 
         public AiInviteController(
             FirestoreDb firestore, InvitationService invitations, MembershipService members,
-            InvitationMailer mailer, AiAuditService audit)
+            InvitationMailer mailer, AiAuditService audit, MidrangePreviewService preview)
         {
+            _preview = preview;
             _firestore = firestore;
             _invitations = invitations;
             _members = members;
@@ -155,7 +158,10 @@ namespace AiProductivityCoach.Api.Controllers
                 await _audit.LogAsync(actor, AuditActions.InvitationAccepted, info.ProviderId, null, null,
                     new Dictionary<string, object> { ["invitationId"] = info.Id, ["existingAccount"] = false });
 
-                return Ok(new { email = info.Email, loginUrl = $"{_mailer.FrontendBaseUrl}/publisher/login" });
+                // A MIDRANGE contact is sent on to the preview of their page (only once that page exists and is switched on).
+                var previewUrl = info.Platform == Platforms.Midrange ? await _preview.CreateUrlAsync(info.ProviderId, user.Uid) : null;
+
+                return Ok(new { email = info.Email, loginUrl = $"{_mailer.FrontendBaseUrl}/publisher/login", previewUrl });
             }
             catch (FirebaseAuthException ex)
             {

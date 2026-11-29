@@ -4,6 +4,7 @@ using Google.Cloud.Firestore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using AiProductivityCoach.Api.AiPublishing.Domain;
+using AiProductivityCoach.Api.AiPublishing.Preview;
 using AiProductivityCoach.Api.AiPublishing.Review;
 using AiProductivityCoach.Api.AiPublishing.Security;
 using AiProductivityCoach.Api.AiPublishing.Services;
@@ -27,13 +28,15 @@ namespace AiProductivityCoach.Api.Controllers
         private readonly InvitationService _invitations;
         private readonly MembershipService _members;
         private readonly AiAuditService _audit;
+        private readonly MidrangePreviewService _preview;
 
-        public AiInviteUpgradeController(FirestoreDb firestore, InvitationService invitations, MembershipService members, AiAuditService audit)
+        public AiInviteUpgradeController(FirestoreDb firestore, InvitationService invitations, MembershipService members, AiAuditService audit, MidrangePreviewService preview)
         {
             _firestore = firestore;
             _invitations = invitations;
             _members = members;
             _audit = audit;
+            _preview = preview;
         }
 
         public class UpgradeDto
@@ -110,7 +113,9 @@ namespace AiProductivityCoach.Api.Controllers
             await _audit.LogAsync(actor, AuditActions.CompanyAccessAdded, info.ProviderId, null, null,
                 new Dictionary<string, object> { ["invitationId"] = info.Id });
 
-            return Ok(new { providerId = info.ProviderId });
+            var previewUrl = info.Platform == Platforms.Midrange ? await _preview.CreateUrlAsync(info.ProviderId, uid) : null;
+
+            return Ok(new { providerId = info.ProviderId, previewUrl });
         }
     }
 }

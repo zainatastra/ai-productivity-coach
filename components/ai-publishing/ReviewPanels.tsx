@@ -53,6 +53,8 @@ export function AccessPanel(props: { lang: Lang; providerId: string; api: Api; a
   const [members, setMembers] = useState<Member[]>([]);
   const [emailConfigured, setEmailConfigured] = useState(true);
   const [sentTo, setSentTo] = useState<Record<string, boolean>>({});
+  const [previewReady, setPreviewReady] = useState(false);
+  const [previewNote, setPreviewNote] = useState("");
   const [email, setEmail] = useState("");
   const [sendMail, setSendMail] = useState(true);
   const [busy, setBusy] = useState("");
@@ -68,6 +70,7 @@ export function AccessPanel(props: { lang: Lang; providerId: string; api: Api; a
       setMembers(res.data.members || []);
       setEmailConfigured(!!res.data.emailConfigured);
       setSentTo(res.data.sentTo || {});
+      setPreviewReady(!!res.data.previewReady);
     }
   }, [api, providerId]);
 
@@ -117,6 +120,25 @@ export function AccessPanel(props: { lang: Lang; providerId: string; api: Api; a
     const res = await api(`/api/ai/providers/${providerId}/invitations/${id}/revoke`, { method: "POST" });
     setBusy("");
     if (!res.ok) setError(errorOf(res, lang)); else await load();
+  };
+
+  const copyPreviewLink = async (uid: string) => {
+    setError("");
+    setPreviewNote("");
+    const res = await api(`/api/ai/providers/${providerId}/members/${uid}/preview-link`, { method: "POST" });
+    if (!res.ok) { setError(errorOf(res, lang)); return; }
+
+    try { await navigator.clipboard.writeText(res.data.url); setPreviewNote(t("pv_copied")); }
+    catch { setPreviewNote(res.data.url); }
+  };
+
+  const revokePreviewLinks = async (uid: string) => {
+    setError("");
+    setPreviewNote("");
+    const res = await api(`/api/ai/providers/${providerId}/members/${uid}/preview-revoke`, { method: "POST" });
+    if (!res.ok) { setError(errorOf(res, lang)); return; }
+
+    setPreviewNote(t("pv_revoked"));
   };
 
   const removeMember = async (uid: string) => {
@@ -191,6 +213,7 @@ export function AccessPanel(props: { lang: Lang; providerId: string; api: Api; a
       <div className="aip-two" style={{ marginTop: 16 }}>
         <div>
           <div className="aip-label">{t("members")}</div>
+          {previewNote && <div className="aip-ok-text" style={{ margin: "0 0 8px", wordBreak: "break-all" }}><Check size={13} /> <span>{previewNote}</span></div>}
           {members.length === 0 ? <div className="aip-meta">{t("noMembers")}</div> : (
             <div className="aip-jobs">
               {members.map((m) => (
@@ -201,6 +224,12 @@ export function AccessPanel(props: { lang: Lang; providerId: string; api: Api; a
                       <span key={p} className="aip-pill gray" style={{ marginRight: 4 }}><span>{platformLabel(p)}</span></span>
                     ))}
                     <div className="aip-meta">{t("accessSince")} {fmt(m.createdAt, lang)}</div>
+                    {previewReady && (m.platforms || []).includes("midrange") && (
+                      <div className="aip-row wrap" style={{ margin: "6px 0 0" }}>
+                        <button className="aip-btn ghost" onClick={() => copyPreviewLink(m.uid)}><Copy size={13} /> <span>{t("pv_copy")}</span></button>
+                        <button className="aip-btn ghost" onClick={() => revokePreviewLinks(m.uid)}><span>{t("pv_revoke")}</span></button>
+                      </div>
+                    )}
                   </div>
                   {!archived && (
                     confirmRemove === m.uid ? (

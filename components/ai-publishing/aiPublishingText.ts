@@ -518,6 +518,8 @@ export const GATE_REASONS: Record<string, Pair> = {
 };
 
 export const EXTRA_ERRORS: Record<string, Pair> = {
+  preview_not_available: { de: "Die Vorschau ist noch nicht verfügbar.", en: "The preview is not available yet." },
+  preview_not_found: { de: "Für diese Person gibt es keine Vorschau.", en: "There is no preview for this person." },
   platform_required: { de: "Bitte wählen Sie die Plattform, für die dieses Stück bestimmt ist.", en: "Please choose the platform this piece is for." },
   no_platform_sent: { de: "Senden Sie das Profil zuerst an eine Plattform.", en: "Send the profile to a platform first." },
   already_on_other_platform: { de: "Diese Person hat schon Zugang auf der anderen Plattform. Entfernen Sie diesen zuerst oder verwenden Sie eine andere E-Mail-Adresse.", en: "This person already has access on the other platform. Remove that access first or use another email address." },

@@ -10,6 +10,14 @@ namespace AiProductivityCoach.Api.AiPublishing.Acquisition
         public string BasicAuthPassword { get; set; } = string.Empty;
         public string ApiKey { get; set; } = string.Empty;
 
+        /// <summary>
+        /// Switches the MIDRANGE preview page on (config "Midrange:PreviewEnabled"). It stays off until the preview page
+        /// exists on the MIDRANGE site, so nobody is ever sent to an address that is not there yet.
+        /// </summary>
+        public bool PreviewEnabled { get; set; }
+
+        public bool PreviewReady => PreviewEnabled && IsConfigured;
+
         public bool IsConfigured =>
             !string.IsNullOrWhiteSpace(SiteUrl) &&
             !string.IsNullOrWhiteSpace(BasicAuthUsername) &&
