@@ -31,9 +31,12 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
         /// <summary>Creates an invitation. An older open invitation for the same address is revoked.</summary>
         public async Task<(string Id, string Token)> CreateAsync(string providerId, string email, string platform, string createdBy)
         {
+            // A new invitation replaces an open one for the SAME platform only: inviting the same person to the other
+            // platform must not cancel what they were already invited to.
             var open = await Invitations
                 .WhereEqualTo("providerId", providerId)
                 .WhereEqualTo("email", email)
+                .WhereEqualTo("platform", platform)
                 .WhereEqualTo("status", InvitationStatus.Pending)
                 .GetSnapshotAsync();
 

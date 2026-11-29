@@ -21,18 +21,61 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
 
         public static string IdOf(string providerId, string uid) => $"{providerId}_{uid}";
 
+        /// <summary>
+        /// Gives a person access to a provider on a platform. One entry per person and provider carries all of the
+        /// platforms they hold, so a second invitation adds a platform instead of replacing the first. An entry that
+        /// was removed starts again with just this platform.
+        /// </summary>
         public async Task AddAsync(string providerId, string uid, string email, string platform, string invitationId)
         {
-            await Members.Document(IdOf(providerId, uid)).SetAsync(new Dictionary<string, object>
+            var docRef = Members.Document(IdOf(providerId, uid));
+
+            await _firestore.RunTransactionAsync(async tx =>
             {
-                ["providerId"] = providerId,
-                ["uid"] = uid,
-                ["email"] = email,
-                ["platform"] = platform,
-                ["invitationId"] = invitationId,
-                ["status"] = "active",
-                ["createdAt"] = Timestamp.GetCurrentTimestamp()
+                var snap = await tx.GetSnapshotAsync(docRef);
+                var existing = snap.Exists ? snap.ToDictionary() : new Dictionary<string, object>();
+                var active = snap.Exists && FirestoreApi.GetString(existing, "status") == "active";
+
+                var platforms = PlatformScope.Merge(active ? PlatformScope.MemberPlatforms(existing) : Enumerable.Empty<string>(), platform);
+
+                tx.Set(docRef, new Dictionary<string, object>
+                {
+                    ["providerId"] = providerId,
+                    ["uid"] = uid,
+                    ["email"] = email,
+                    // "platform" is kept for older readers: the first of the platforms.
+                    ["platform"] = platforms.FirstOrDefault() ?? platform,
+                    ["platforms"] = platforms,
+                    ["invitationId"] = invitationId,
+                    ["status"] = "active",
+                    ["createdAt"] = active && existing.TryGetValue("createdAt", out var created) && created != null
+                        ? created
+                        : Timestamp.GetCurrentTimestamp()
+                });
             });
+        }
+
+        /// <summary>Whether the person is an active member of the provider, and which platforms they hold there.</summary>
+        public async Task<(bool IsMember, List<string> Platforms)> PlatformsOfAsync(string providerId, string uid)
+        {
+            if (string.IsNullOrWhiteSpace(providerId) || string.IsNullOrWhiteSpace(uid)) return (false, new List<string>());
+
+            var snap = await Members.Document(IdOf(providerId, uid)).GetSnapshotAsync();
+            if (!snap.Exists || FirestoreApi.GetString(snap.ToDictionary(), "status") != "active") return (false, new List<string>());
+
+            return (true, PlatformScope.MemberPlatforms(snap.ToDictionary()));
+        }
+
+        /// <summary>Every provider the person is an active member of, with the platforms they hold there.</summary>
+        public async Task<List<(string ProviderId, List<string> Platforms)>> MembershipsOfAsync(string uid)
+        {
+            var snapshot = await Members.WhereEqualTo("uid", uid).Limit(20).GetSnapshotAsync();
+
+            return snapshot.Documents
+                .Select(doc => doc.ToDictionary())
+                .Where(data => FirestoreApi.GetString(data, "status") == "active" && FirestoreApi.GetString(data, "providerId").Length > 0)
+                .Select(data => (FirestoreApi.GetString(data, "providerId"), PlatformScope.MemberPlatforms(data)))
+                .ToList();
         }
 
         public async Task<bool> IsMemberAsync(string providerId, string uid)
@@ -60,8 +103,13 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
             var snapshot = await Members.WhereEqualTo("providerId", providerId).Limit(50).GetSnapshotAsync();
 
             return snapshot.Documents
-                .Select(doc => FirestoreApi.ToApi(doc))
-                .Where(row => row.GetValueOrDefault("status")?.ToString() == "active")
+                .Where(doc => FirestoreApi.GetString(doc.ToDictionary(), "status") == "active")
+                .Select(doc =>
+                {
+                    var row = FirestoreApi.ToApi(doc);
+                    row["platforms"] = PlatformScope.MemberPlatforms(doc.ToDictionary());
+                    return row;
+                })
                 .ToList();
         }
 

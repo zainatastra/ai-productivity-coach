@@ -66,6 +66,9 @@ namespace AiProductivityCoach.Api.Controllers
         {
             public bool Notify { get; set; }
             public string? Note { get; set; }
+
+            /// <summary>The platforms this piece is for. Empty = the platforms the profile was already sent to.</summary>
+            public List<string>? Platforms { get; set; }
         }
 
         public class DecisionDto
@@ -193,25 +196,44 @@ namespace AiProductivityCoach.Api.Controllers
             var data = doc.ToDictionary();
             var providerId = FirestoreApi.GetString(data, "providerId");
 
-            var members = await _members.ListAsync(providerId);
-            if (members.Count == 0)
+            var provider = await ProviderAsync(providerId);
+            var providerData = provider?.ToDictionary() ?? new Dictionary<string, object>();
+
+            // Which platforms this piece is for: only platforms the profile was already sent to can be named.
+            var choice = PlatformScope.ChooseHandover(request?.Platforms, platform => PlatformAccess.IsSentTo(providerData, platform));
+            if (!choice.Ok) return Error(choice.Code == "invalid_platform" ? 400 : 409, choice.Code!, "This piece cannot be handed over for that platform.");
+
+            var allMembers = await _members.ListAsync(providerId);
+            if (allMembers.Count == 0)
                 return Error(409, "no_company_access", "Invite a company contact first.");
+
+            // Only contacts on one of those platforms get it (everybody, when it is not tied to a platform yet).
+            var members = allMembers
+                .Where(m => PlatformScope.ShouldReceive(choice.Platforms,
+                    PlatformScope.MemberPlatforms(m.Where(pair => pair.Value != null).ToDictionary(pair => pair.Key, pair => pair.Value!))))
+                .ToList();
+            if (members.Count == 0)
+                return Error(409, "no_company_access_on_platform", "Nobody has access on that platform yet. Invite a contact for it first.");
 
             return await Guard(async () =>
             {
                 await _review.TransitionAsync(contentId, new[] { ContentStatus.Draft, ContentStatus.ChangesRequested },
                     ContentStatus.CompanyReview, actor, request?.Note, CommentKinds.Handover);
 
+                // Remember which platforms this piece is for; that is what decides who can see it.
+                await _firestore.Collection(AiCollections.Content).Document(contentId).UpdateAsync(new Dictionary<string, object>
+                {
+                    ["reviewPlatforms"] = choice.Platforms.Count > 0 ? choice.Platforms : (object)FieldValue.Delete
+                });
+
                 await _audit.LogAsync(actor, AuditActions.ContentSentToCompany, providerId, contentId, null,
-                    new Dictionary<string, object> { ["members"] = members.Count });
+                    new Dictionary<string, object> { ["members"] = members.Count, ["platforms"] = string.Join(",", choice.Platforms) });
 
                 var emailed = 0;
                 var failed = 0;
 
                 if (request?.Notify == true && _mailer.IsConfigured)
                 {
-                    var provider = await ProviderAsync(providerId);
-                    var providerData = provider?.ToDictionary() ?? new Dictionary<string, object>();
                     var name = FirestoreApi.GetString(providerData, "name");
                     var language = FirestoreApi.GetString(providerData, "defaultLanguage", "de");
                     var title = FirestoreApi.GetString(data, "title");
@@ -233,7 +255,9 @@ namespace AiProductivityCoach.Api.Controllers
                     foreach (var member in members)
                     {
                         var email = member.GetValueOrDefault("email")?.ToString() ?? string.Empty;
-                        var memberPlatform = member.GetValueOrDefault("platform")?.ToString();
+                        // The email comes from the platform the piece is for, among those this person holds.
+                        var memberPlatforms = PlatformScope.MemberPlatforms(member.Where(pair => pair.Value != null).ToDictionary(pair => pair.Key, pair => pair.Value!));
+                        var memberPlatform = choice.Platforms.FirstOrDefault(memberPlatforms.Contains) ?? memberPlatforms.FirstOrDefault();
 
                         InvitationMailer.MailAttachment? attachment = null;
                         if (prepared != null)
@@ -312,6 +336,7 @@ namespace AiProductivityCoach.Api.Controllers
             return Ok(new
             {
                 sentTo,
+                scopePlatforms = PlatformScope.PiecePlatforms(data),
                 publishedVersions = Platforms.All.ToDictionary(platform => platform, platform => VersionApproval.PublishedVersion(data, platform)),
                 status = FirestoreApi.GetString(data, "status"),
                 reviewRound = FirestoreApi.GetLong(data, "reviewRound"),

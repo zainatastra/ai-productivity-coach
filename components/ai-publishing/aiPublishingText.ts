@@ -518,6 +518,7 @@ export const GATE_REASONS: Record<string, Pair> = {
 };
 
 export const EXTRA_ERRORS: Record<string, Pair> = {
+  no_company_access_on_platform: { de: "Für diese Plattform hat noch niemand Zugang. Laden Sie zuerst einen Kontakt dafür ein.", en: "Nobody has access on that platform yet. Invite a contact for it first." },
   confirm_required: { de: "Bitte bestätigen Sie die Umwandlung.", en: "Please confirm the conversion." },
   admin_account: { de: "Ein Administrator-Konto kann nicht als Unternehmenskonto verwendet werden.", en: "An administrator account cannot be used as a company account." },
   already_company_account: { de: "Dieses Konto ist bereits ein Unternehmenskonto. Bitte nehmen Sie die Einladung normal an.", en: "This account already is a company account. Please accept the invitation normally." },

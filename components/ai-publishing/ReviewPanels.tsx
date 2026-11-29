@@ -40,7 +40,7 @@ export const statusLabel = (status: string | undefined, lang: Lang) => {
 /* ═══════════════════════════ company access (provider page) ═══════════════════════════ */
 
 type Invitation = { id: string; email: string; status: string; platform?: string; createdAt?: string; expiresAt?: string };
-type Member = { uid: string; email: string; platform?: string; createdAt?: string };
+type Member = { uid: string; email: string; platform?: string; platforms?: string[]; createdAt?: string };
 
 const PLATFORMS = ["eyeric", "midrange"] as const;
 type PlatformKey = (typeof PLATFORMS)[number];
@@ -197,7 +197,9 @@ export function AccessPanel(props: { lang: Lang; providerId: string; api: Api; a
                 <div key={m.uid} className="aip-job">
                   <div>
                     <strong><span>{m.email}</span></strong>{" "}
-                    {m.platform && <span className="aip-pill gray"><span>{platformLabel(m.platform)}</span></span>}
+                    {(m.platforms?.length ? m.platforms : m.platform ? [m.platform] : []).map((p) => (
+                      <span key={p} className="aip-pill gray" style={{ marginRight: 4 }}><span>{platformLabel(p)}</span></span>
+                    ))}
                     <div className="aip-meta">{t("accessSince")} {fmt(m.createdAt, lang)}</div>
                   </div>
                   {!archived && (
@@ -255,6 +257,7 @@ type ReviewData = {
   reviewRound: number;
   companyRevisions: number;
   maxCompanyRevisions: number;
+  scopePlatforms?: string[];
   currentVersion?: number;
   approvedVersion?: number;
   hasPendingChanges?: boolean;
@@ -280,6 +283,8 @@ export function ReviewTab(props: {
   const [comment, setComment] = useState("");
   const [note, setNote] = useState("");
   const [notify, setNotify] = useState(true);
+  // Which platforms a handed-over piece is for; null = all the ones the profile was sent to.
+  const [handoverPlatforms, setHandoverPlatforms] = useState<string[] | null>(null);
   const [decision, setDecision] = useState<null | "request_changes" | "reject">(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -310,8 +315,15 @@ export function ReviewTab(props: {
     return true;
   };
 
+  const sentPlatforms = (["eyeric", "midrange"] as const).filter((p) => data?.sentTo?.[p]);
+  const chosenPlatforms = handoverPlatforms ?? [...sentPlatforms];
+
+  const togglePlatform = (platform: string) =>
+    setHandoverPlatforms(chosenPlatforms.includes(platform) ? chosenPlatforms.filter((p) => p !== platform) : [...chosenPlatforms, platform]);
+
   const handover = () =>
-    act("handover", `/api/ai/content/${contentId}/send-to-company`, { notify, note }, () => { setNote(""); setInfo(t("statusChanged")); });
+    act("handover", `/api/ai/content/${contentId}/send-to-company`, { notify, note, platforms: sentPlatforms.length > 0 ? chosenPlatforms : [] },
+      () => { setNote(""); setHandoverPlatforms(null); setInfo(t("statusChanged")); });
 
   const decide = (kind: "approve" | "request_changes" | "reject" | "reopen") =>
     act(kind, `/api/ai/content/${contentId}/decision`, { decision: kind, note }, () => { setNote(""); setDecision(null); setInfo(t("statusChanged")); });
@@ -351,6 +363,9 @@ export function ReviewTab(props: {
       <div className="aip-row wrap" style={{ margin: "0 0 12px" }}>
         <span className="aip-label" style={{ margin: 0 }}>{t("reviewStatus")}</span>
         <span className={`aip-pill ${STATUS_TONE[status] || "gray"}`}><span>{statusLabel(status, lang)}</span></span>
+        {(data?.scopePlatforms || []).map((p) => (
+          <span key={p} className="aip-pill blue"><span>{t(`platform_${p}` as RKey)}</span></span>
+        ))}
         {data && status === "company_review" && (
           <span className="aip-pill gray"><span>{t("companyRevisionsUsed")}: {data.companyRevisions}/{data.maxCompanyRevisions}</span></span>
         )}
@@ -365,12 +380,28 @@ export function ReviewTab(props: {
           <p className="aip-help" style={{ margin: "4px 0 8px" }}>{t("sendToCompanyHelp")}</p>
           <label className="aip-label">{t("handoverNote")}</label>
           <textarea className="aip-input aip-area" rows={2} maxLength={1500} value={note} disabled={locked || !!busy} onChange={(e) => setNote(e.target.value)} />
+          <div className="aip-label" style={{ marginTop: 10 }}>{t("ho_for")}</div>
+          {sentPlatforms.length === 0 ? (
+            <div className="aip-meta">{t("ho_noPlatform")}</div>
+          ) : (
+            <>
+              <div className="aip-row wrap" style={{ margin: "0 0 4px" }}>
+                {sentPlatforms.map((p) => (
+                  <label key={p} className="aip-checkbox" style={{ margin: 0 }}>
+                    <input type="checkbox" checked={chosenPlatforms.includes(p)} disabled={locked || !!busy} onChange={() => togglePlatform(p)} />
+                    <span>{t(`platform_${p}` as RKey)}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="aip-meta">{chosenPlatforms.length === 0 ? t("ho_chooseOne") : t("ho_scopeHelp")}</div>
+            </>
+          )}
           <label className="aip-checkbox" style={{ margin: "8px 0" }}>
             <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Mail size={13} /> {t("notifyByMail")}</span>
           </label>
           <div className="aip-row wrap" style={{ margin: 0 }}>
-            <button className="aip-btn" onClick={handover} disabled={locked || !!busy}>
+            <button className="aip-btn" onClick={handover} disabled={locked || !!busy || (sentPlatforms.length > 0 && chosenPlatforms.length === 0)}>
               {busy === "handover" ? <Loader2 size={13} className="aip-spin" /> : <Send size={13} />}
               <span>{t("sendToCompany")}</span>
             </button>

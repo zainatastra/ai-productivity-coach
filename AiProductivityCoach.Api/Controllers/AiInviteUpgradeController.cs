@@ -77,7 +77,11 @@ namespace AiProductivityCoach.Api.Controllers
                 return Error(409, "already_company_account", "This account already is a company account. Please accept the invitation normally.");
 
             // The regular role stays as it is; only the company flag and platform are added.
-            var withAccess = new Dictionary<string, object>(original) { ["canPublish"] = true, ["platform"] = info.Platform };
+            // The account's own "platform" claim only names the first platform; the access entries hold all of them.
+            var keptPlatform = original.TryGetValue("platform", out var firstPlatform) && Platforms.IsValid(firstPlatform?.ToString())
+                ? firstPlatform!.ToString()!
+                : info.Platform;
+            var withAccess = new Dictionary<string, object>(original) { ["canPublish"] = true, ["platform"] = keptPlatform };
 
             await FirebaseAuth.DefaultInstance.SetCustomUserClaimsAsync(uid, withAccess);
 

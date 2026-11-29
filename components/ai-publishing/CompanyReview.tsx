@@ -13,7 +13,7 @@ import { RT, rt, type RKey } from "./reviewText";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-type Row = { id: string; type: string; title: string; status: string; wordCount?: number; currentVersion?: number; updatedAt?: string; coverUrl?: string; providerName?: string; marker?: string };
+type Row = { id: string; type: string; title: string; status: string; wordCount?: number; currentVersion?: number; updatedAt?: string; coverUrl?: string; providerName?: string; marker?: string; platforms?: string[] };
 
 const isPreview = (marker?: string) => marker === "unapproved" || marker === "pending_changes";
 
@@ -65,6 +65,7 @@ export default function CompanyReview() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [listType, setListType] = useState("");
+  const [listPlatform, setListPlatform] = useState("");
   const [editing, setEditing] = useState(false);
   const [editDirty, setEditDirty] = useState(false);
   const [detail, setDetail] = useState<any>(null);
@@ -278,6 +279,7 @@ export default function CompanyReview() {
           <div className="cr-row">
             <span className="cr-pill blue"><Icon size={12} /> <span>{tr(CONTENT_TYPES[detail.type], lang, detail.type)}</span></span>
             <span className={`cr-pill ${TONE[detail.status] || "gray"}`}><span>{statusText(detail.status, lang)}</span></span>
+            {(detail.platforms || []).map((p: string) => <span key={p} className="cr-pill blue"><span>{t(`platform_${p}` as RKey)}</span></span>)}
             <span className="cr-pill gray"><span>{t("c_version")} {detail.currentVersion}</span></span>
             <span className="cr-pill gray"><span>{detail.wordCount} {t("c_words")}</span></span>
           </div>
@@ -532,8 +534,20 @@ export default function CompanyReview() {
             );
           })}
         </div>
+        {Array.from(new Set(rows.flatMap((r) => r.platforms || []))).length > 1 && (
+          <div className="cr-row" style={{ marginBottom: 12 }}>
+            {["", ...Array.from(new Set(rows.flatMap((r) => r.platforms || [])))].map((platform) => (
+              <button key={platform || "all"} className="cr-chip" aria-pressed={listPlatform === platform}
+                style={listPlatform === platform ? { background: "#111827", color: "#fff", borderColor: "#111827" } : undefined}
+                onClick={() => setListPlatform(platform)}>
+                <span>{platform ? t(`platform_${platform}` as RKey) : t("pf_all")}</span>{" "}
+                <span className="cr-pill"><span>{rows.filter((r) => !platform || (r.platforms || []).includes(platform)).length}</span></span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="cr-list">
-          {rows.filter((r) => !listType || r.type === listType).map((r) => {
+          {rows.filter((r) => (!listType || r.type === listType) && (!listPlatform || (r.platforms || []).includes(listPlatform))).map((r) => {
             const Icon = ICONS[r.type] || FileText;
             return (
               <button key={r.id} className="cr-item" onClick={() => open(r.id)} disabled={loading}>
@@ -542,6 +556,7 @@ export default function CompanyReview() {
                   <strong>{r.title}</strong>
                   <span>{r.providerName} · {tr(CONTENT_TYPES[r.type], lang, r.type)} · {r.wordCount} {t("c_words")} · {t("c_version")} {r.currentVersion}</span>
                 </span>
+                {(r.platforms || []).map((p) => <span key={p} className="cr-pill blue"><span>{t(`platform_${p}` as RKey)}</span></span>)}
                 {isPreview(r.marker) && <span className="cr-pill amber"><span>{t(`mk_${r.marker}` as RKey)}</span></span>}
                 <span className={`cr-pill ${TONE[r.status] || "gray"}`}><span>{statusText(r.status, lang)}</span></span>
               </button>

@@ -115,8 +115,10 @@ namespace AiProductivityCoach.Api.Controllers
             var providerId = FirestoreApi.GetString(data, "providerId");
             var status = FirestoreApi.GetString(data, "status");
 
-            // Same answer for "does not exist", "not yours" and "not handed over": nothing is revealed.
-            if (!await _members.IsMemberAsync(providerId, actor.UserId) || !VisibleStatuses.Contains(status))
+            // Same answer for "does not exist", "not yours", "not handed over" and "for another platform": nothing is revealed.
+            var (isMember, memberPlatforms) = await _members.PlatformsOfAsync(providerId, actor.UserId);
+            if (!isMember || !VisibleStatuses.Contains(status) ||
+                !PlatformScope.IsVisible(PlatformScope.PiecePlatforms(data), memberPlatforms))
                 return (null, providerId, status, notFound);
 
             return (doc, providerId, status, null);
@@ -131,8 +133,8 @@ namespace AiProductivityCoach.Api.Controllers
             if (actor == null) return Unauthorized();
 
             var providers = new List<object>();
-            foreach (var id in await _members.ProviderIdsOfAsync(actor.UserId))
-                providers.Add(new { id, name = await ProviderNameAsync(id) });
+            foreach (var (id, platforms) in await _members.MembershipsOfAsync(actor.UserId))
+                providers.Add(new { id, name = await ProviderNameAsync(id), platforms });
 
             return Ok(new { email = actor.Email, providers });
         }
@@ -145,7 +147,7 @@ namespace AiProductivityCoach.Api.Controllers
 
             var rows = new List<Dictionary<string, object?>>();
 
-            foreach (var providerId in await _members.ProviderIdsOfAsync(actor.UserId))
+            foreach (var (providerId, memberPlatforms) in await _members.MembershipsOfAsync(actor.UserId))
             {
                 var providerName = await ProviderNameAsync(providerId);
 
@@ -154,12 +156,17 @@ namespace AiProductivityCoach.Api.Controllers
                     var status = row.GetValueOrDefault("status")?.ToString() ?? string.Empty;
                     if (!VisibleStatuses.Contains(status)) continue;
 
+                    // Only what belongs to a platform this contact holds (or to no platform yet).
+                    var piecePlatforms = PlatformScope.PiecePlatforms(ToData(row));
+                    if (!PlatformScope.IsVisible(piecePlatforms, memberPlatforms)) continue;
+
                     var slim = new Dictionary<string, object?>
                     {
                         ["id"] = row["id"], ["type"] = row.GetValueOrDefault("type"), ["title"] = row.GetValueOrDefault("title"),
                         ["status"] = status, ["wordCount"] = row.GetValueOrDefault("wordCount"),
                         ["currentVersion"] = row.GetValueOrDefault("currentVersion"), ["updatedAt"] = row.GetValueOrDefault("updatedAt"),
                         ["coverUrl"] = row.GetValueOrDefault("coverUrl"), ["providerName"] = providerName,
+                        ["platforms"] = piecePlatforms.Where(memberPlatforms.Contains).ToList(),
                         ["marker"] = row.GetValueOrDefault("marker"),
                         ["hasPendingChanges"] = VersionApproval.HasPendingChanges(ToData(row)),
                         ["approvalState"] = VersionApproval.State(ToData(row))
@@ -211,6 +218,9 @@ namespace AiProductivityCoach.Api.Controllers
             row["canSubmit"] = status == ContentStatus.CompanyReview;
             row["canComment"] = CommentStatuses.Contains(status);
             row["canEdit"] = VersionApproval.CompanyMayEdit(status);
+
+            var (_, ownPlatforms) = await _members.PlatformsOfAsync(providerId, Actor!.UserId);
+            row["platforms"] = PlatformScope.PiecePlatforms(data).Where(ownPlatforms.Contains).ToList();
 
             row["approvedVersion"] = VersionApproval.ApprovedVersion(data);
             row["hasPendingChanges"] = VersionApproval.HasPendingChanges(data);
@@ -543,9 +553,6 @@ namespace AiProductivityCoach.Api.Controllers
             // The invitation belongs to one email address: nobody else can use the link.
             if (!string.Equals(info.Email, actor.Email.Trim(), StringComparison.OrdinalIgnoreCase))
                 return Error(403, "wrong_account", "This invitation was sent to a different email address.");
-
-            if (info.Platform != actor.Platform)
-                return Error(409, "platform_mismatch", "This invitation belongs to a different platform.");
 
             if (!await _invitations.MarkAcceptedAsync(info.Id, actor.UserId))
                 return Error(409, "invalid_invitation", "This invitation was already used.");
