@@ -71,8 +71,12 @@ export function AccessPanel(props: { lang: Lang; providerId: string; api: Api; a
       setEmailConfigured(!!res.data.emailConfigured);
       setSentTo(res.data.sentTo || {});
       setPreviewReady(!!res.data.previewReady);
+      setError("");
+    } else {
+      // A list that failed to load must not look like "nobody has access".
+      setError(errorOf(res, lang));
     }
-  }, [api, providerId]);
+  }, [api, providerId, lang]);
 
   useEffect(() => {
     // Deferred so the state updates inside load() never run synchronously in the effect body.
