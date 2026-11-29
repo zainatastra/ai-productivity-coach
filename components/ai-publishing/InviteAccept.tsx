@@ -2,11 +2,11 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, type User } from "firebase/auth";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { Check, Loader2 } from "lucide-react";
 import { publisherApp } from "@/services/firebase";
 import { API_BASE_URL } from "@/services/api";
-import { CONTENT_ERRORS, Lang, tr } from "./aiPublishingText";
+import { CONTENT_ERRORS, ERRORS, EXTRA_ERRORS, Lang, tr } from "./aiPublishingText";
 import { rt, type RKey } from "./reviewText";
 
 
@@ -53,7 +53,7 @@ function InviteContent() {
     if (code === "account_exists") return rt("i_err_exists", lang);
     if (code === "too_many_attempts") return rt("i_err_many", lang);
     if (code === "wrong_account") return rt("i_wrongAccount", lang);
-    return tr(code ? CONTENT_ERRORS[code] : undefined, lang, rt("c_err_generic", lang));
+    return tr(code ? CONTENT_ERRORS[code] || ERRORS[code] || EXTRA_ERRORS[code] : undefined, lang, rt("c_err_generic", lang));
   }, [lang]);
 
   const createAccount = async (e: React.FormEvent) => {
@@ -168,7 +168,15 @@ function InviteContent() {
             ) : (
               <>
                 <p className="iv-hint" style={{ fontSize: 13.5 }}>{t("i_existing")}</p>
-                {user ? (
+                {user && !sameEmail(user.email, preview.email) ? (
+                  <>
+                    {/* Somebody else is signed in on this browser: accepting would be refused, so offer a way out instead. */}
+                    <p className="iv-error">{rt("i_wrongAccountMsg", lang, { email: preview.email || "", current: user.email || "" })}</p>
+                    <button className="iv-btn" onClick={() => { setError(""); void signOut(auth); }}>
+                      <span>{t("i_switchAccount")}</span>
+                    </button>
+                  </>
+                ) : user ? (
                   <>
                     <p className="iv-hint">{t("i_signedAs")} <strong>{user.email}</strong></p>
                     {error && <p className="iv-error">{error}</p>}
@@ -211,6 +219,9 @@ function InviteContent() {
     </div>
   );
 }
+
+const sameEmail = (a?: string | null, b?: string | null) =>
+  !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export default function InviteAccept() {
   return (

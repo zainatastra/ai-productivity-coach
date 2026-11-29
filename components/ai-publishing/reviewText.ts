@@ -380,6 +380,8 @@ export const RT = {
   i_goLogin: { de: "Zur Anmeldung", en: "Go to sign in" },
   i_existing: { de: "Für diese E-Mail-Adresse gibt es schon einen Zugang. Melden Sie sich an, um die Einladung anzunehmen.", en: "An account already exists for this email address. Sign in to accept the invitation." },
   i_acceptExisting: { de: "Einladung annehmen", en: "Accept invitation" },
+  i_wrongAccountMsg: { de: "Diese Einladung gilt für {email}. Sie sind aber als {current} angemeldet.", en: "This invitation is for {email}, but you are signed in as {current}." },
+  i_switchAccount: { de: "Abmelden und mit dem richtigen Konto fortfahren", en: "Sign out and continue with the right account" },
   i_signedAs: { de: "Angemeldet als", en: "Signed in as" },
   i_wrongAccount: { de: "Diese Einladung gilt für eine andere E-Mail-Adresse.", en: "This invitation is for a different email address." },
   i_accepted: { de: "Einladung angenommen.", en: "Invitation accepted." },
