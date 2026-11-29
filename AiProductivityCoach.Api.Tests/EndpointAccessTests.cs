@@ -110,3 +110,17 @@ namespace AiProductivityCoach.Api.Tests
         }
     }
 }
+
+namespace AiProductivityCoach.Api.Tests
+{
+    public class MakeAdminSwitchTests
+    {
+        [Theory]
+        [InlineData(false, false, true)]   // development: always available
+        [InlineData(false, true, true)]
+        [InlineData(true, false, false)]   // production, not switched on: hidden
+        [InlineData(true, true, true)]     // production, switched on deliberately
+        public void TheMakeAdminTool_IsOffInProductionUnlessSwitchedOn(bool isProduction, bool switchedOn, bool enabled) =>
+            Assert.Equal(enabled, AiProductivityCoach.Api.Controllers.DevController.IsEnabled(isProduction, switchedOn));
+    }
+}

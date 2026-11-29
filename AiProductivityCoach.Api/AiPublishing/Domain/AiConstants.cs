@@ -145,6 +145,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Domain
         public const string BookingCreated = "BOOKING_CREATED";
         public const string ClaimDecided = "CLAIM_DECIDED";
         public const string PricingChanged = "PRICING_CHANGED";
+        public const string AdminRoleGranted = "ADMIN_ROLE_GRANTED";
         public const string EmailTemplateSaved = "EMAIL_TEMPLATE_SAVED";
         public const string EmailTemplateReset = "EMAIL_TEMPLATE_RESET";
         public const string EmailSenderChanged = "EMAIL_SENDER_CHANGED";
