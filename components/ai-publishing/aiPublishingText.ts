@@ -518,6 +518,10 @@ export const GATE_REASONS: Record<string, Pair> = {
 };
 
 export const EXTRA_ERRORS: Record<string, Pair> = {
+  confirm_required: { de: "Bitte bestätigen Sie die Umwandlung.", en: "Please confirm the conversion." },
+  admin_account: { de: "Ein Administrator-Konto kann nicht als Unternehmenskonto verwendet werden.", en: "An administrator account cannot be used as a company account." },
+  already_company_account: { de: "Dieses Konto ist bereits ein Unternehmenskonto. Bitte nehmen Sie die Einladung normal an.", en: "This account already is a company account. Please accept the invitation normally." },
+  account_disabled: { de: "Dieses Konto ist deaktiviert.", en: "This account is disabled." },
   no_publisher_account: { de: "Für diese E-Mail-Adresse gibt es noch kein Firmen-Konto.", en: "There is no company account for this email address yet." },
   already_claimed: { de: "Dieses Profil hat bereits einen Eigentümer.", en: "This profile already has an owner." },
   claim_already_decided: { de: "Diese Anfrage wurde bereits entschieden.", en: "This request was already decided." },

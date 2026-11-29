@@ -68,7 +68,7 @@ export default function PublisherLoginPage() {
 
     const ok =
       access?.authenticated === true &&
-      access?.role === "publisher" &&
+      (access?.role === "publisher" || access?.canActAsPublisher === true) &&
       access?.status === "active";
 
     return {

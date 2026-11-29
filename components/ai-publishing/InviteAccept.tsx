@@ -10,7 +10,7 @@ import { CONTENT_ERRORS, ERRORS, EXTRA_ERRORS, Lang, tr } from "./aiPublishingTe
 import { rt, type RKey } from "./reviewText";
 
 
-type Preview = { valid: boolean; email?: string; providerName?: string; accountExists?: boolean };
+type Preview = { valid: boolean; email?: string; providerName?: string; accountExists?: boolean; accountKind?: "none" | "publisher" | "user" | "admin" | "disabled" };
 
 function InviteContent() {
   const params = useSearchParams();
@@ -29,8 +29,30 @@ function InviteContent() {
   const [error, setError] = useState("");
   const [done, setDone] = useState<null | "created" | "accepted">(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [existingPassword, setExistingPassword] = useState("");
+  // The role of the signed-in account (from its token): undefined while it is being read.
+  const [role, setRole] = useState<string | undefined>(undefined);
 
   useEffect(() => onAuthStateChanged(auth, (u) => setUser(u)), [auth]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const timer = setTimeout(async () => {
+      if (!user) { if (!cancelled) setRole(undefined); return; }
+
+      try {
+        const result = await user.getIdTokenResult();
+        // A regular account stays "user" here even if it carries the company flag: the flag only counts while it
+        // still has an active membership, so accepting always goes through the server's own check.
+        if (!cancelled) setRole(String(result.claims.role || "user"));
+      } catch {
+        if (!cancelled) setRole("user");
+      }
+    }, 0);
+
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [user]);
 
   useEffect(() => {
     let cancelled = false;
@@ -121,6 +143,49 @@ function InviteContent() {
     }
   };
 
+  // An existing account signs in right here (the company login refuses regular accounts).
+  const signInExisting = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy || !preview?.email) return;
+
+    setBusy(true);
+    setError("");
+    try {
+      await signInWithEmailAndPassword(auth, preview.email, existingPassword);
+      setExistingPassword("");
+    } catch {
+      setError(t("i_err_signin"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // A regular account also gets company access (same login), on the owner's explicit confirmation.
+  const convertAndAccept = async () => {
+    if (!user || busy) return;
+
+    setBusy(true);
+    setError("");
+    try {
+      const idToken = await user.getIdToken();
+      const res = await fetch(`${API_BASE_URL}/api/ai/invitations/upgrade`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ token, confirm: true }),
+      });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok) { setError(res.status === 401 ? t("c_err_session") : errorText(data?.code)); return; }
+
+      await user.getIdToken(true);   // fresh token: it carries the new company flag
+      setDone("accepted");
+    } catch {
+      setError(t("c_err_network"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const loginHref = `/publisher/login?next=${encodeURIComponent(`/publisher/invite?token=${token}`)}`;
 
   return (
@@ -168,12 +233,34 @@ function InviteContent() {
             ) : (
               <>
                 <p className="iv-hint" style={{ fontSize: 13.5 }}>{t("i_existing")}</p>
-                {user && !sameEmail(user.email, preview.email) ? (
+                {preview.accountKind === "admin" ? (
+                  <p className="iv-error">{t("i_adminAccount")}</p>
+                ) : preview.accountKind === "disabled" ? (
+                  <p className="iv-error">{t("i_disabledAccount")}</p>
+                ) : user && !sameEmail(user.email, preview.email) ? (
                   <>
                     {/* Somebody else is signed in on this browser: accepting would be refused, so offer a way out instead. */}
                     <p className="iv-error">{rt("i_wrongAccountMsg", lang, { email: preview.email || "", current: user.email || "" })}</p>
                     <button className="iv-btn" onClick={() => { setError(""); void signOut(auth); }}>
                       <span>{t("i_switchAccount")}</span>
+                    </button>
+                  </>
+                ) : user && role === undefined ? (
+                  <div className="iv-row"><Loader2 size={16} className="iv-spin" /> <span>{t("c_loading")}</span></div>
+                ) : user && role === "admin" ? (
+                  <>
+                    <p className="iv-error">{t("i_adminAccount")}</p>
+                    <button className="iv-btn" onClick={() => { setError(""); void signOut(auth); }}><span>{t("i_switchAccount")}</span></button>
+                  </>
+                ) : user && role !== "publisher" ? (
+                  <>
+                    {/* A regular user account: the same login can be given company access too. */}
+                    <p className="iv-hint" style={{ fontSize: 13.5 }}><strong>{t("i_convertTitle")}</strong></p>
+                    <p className="iv-hint" style={{ fontSize: 13.5 }}>{t("i_convertHelp")}</p>
+                    <p className="iv-hint">{t("i_signedAs")} <strong>{user.email}</strong></p>
+                    {error && <p className="iv-error">{error}</p>}
+                    <button className="iv-btn" disabled={busy} onClick={convertAndAccept}>
+                      {busy ? <Loader2 size={14} className="iv-spin" /> : null} <span>{t("i_convertBtn")}</span>
                     </button>
                   </>
                 ) : user ? (
@@ -185,10 +272,22 @@ function InviteContent() {
                     </button>
                   </>
                 ) : (
-                  <>
-                    <a className="iv-btn" href={loginHref}><span>{t("i_goLogin")}</span></a>
-                    <a className="iv-hint" style={{ display: "block", textAlign: "center", marginTop: 12 }} href={loginHref}>{t("i_forgot")}</a>
-                  </>
+                  <form onSubmit={signInExisting}>
+                    <label className="iv-label">{t("i_email")}</label>
+                    <input className="iv-input" value={preview.email} readOnly />
+
+                    <label className="iv-label">{t("i_passwordLogin")}</label>
+                    <input className="iv-input" type="password" value={existingPassword} autoComplete="current-password" onChange={(e) => setExistingPassword(e.target.value)} />
+
+                    {error && <p className="iv-error">{error}</p>}
+
+                    <button className="iv-btn" type="submit" disabled={busy || !existingPassword}>
+                      {busy ? <Loader2 size={14} className="iv-spin" /> : null} <span>{t("i_signIn")}</span>
+                    </button>
+                    {preview.accountKind === "publisher" && (
+                      <a className="iv-hint" style={{ display: "block", textAlign: "center", marginTop: 12 }} href={loginHref}>{t("i_forgot")}</a>
+                    )}
+                  </form>
                 )}
               </>
             )}

@@ -81,6 +81,8 @@ type AccessInfo = {
   email: string;
   role: string;
   status: string;
+  /** A regular account that may also work as a company (the same login). */
+  canActAsPublisher?: boolean;
 };
 
 type PublisherCompany = {
@@ -1132,7 +1134,7 @@ export default function PublisherDashboard() {
 
     if (
       data?.authenticated === true &&
-      data?.role === "publisher" &&
+      (data?.role === "publisher" || data?.canActAsPublisher === true) &&
       data?.status === "active"
     ) {
       return data;

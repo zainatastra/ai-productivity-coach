@@ -78,8 +78,19 @@ namespace AiProductivityCoach.Api.Auth
                 //
                 // Firestore users/{uid}.role is application metadata only and is never
                 // trusted here for authorization decisions.
-                var role = ResolveTrustedRole(decodedToken, email);
+                var primaryRole = ResolveTrustedRole(decodedToken, email);
+
+                // A regular account that was also allowed to work as a company (a server-set claim) acts as a company
+                // only on company endpoints. Everywhere else it is the regular user it always was.
+                // The flag is only honoured while the account still has an active company membership: an invitation
+                // grants it, and removing the access takes it away again at once.
+                decodedToken.Claims.TryGetValue("canPublish", out var rawCanPublish);
+                var canPublish = RoleResolution.IsFlagged(primaryRole, rawCanPublish?.ToString()) &&
+                                 await HasActiveCompanyMembershipAsync(decodedToken.Uid);
+
+                var role = RoleResolution.ForRequest(primaryRole, canPublish, RoleResolution.NeedsPublisher(Context.GetEndpoint()));
                 claims.Add(new Claim(ClaimTypes.Role, role));
+                if (canPublish) claims.Add(new Claim("can_publish", "true"));
 
                 // Platform (eyeric | midrange) is trusted only when it comes from a
                 // server-set Firebase custom claim. Unknown values are ignored.
@@ -159,6 +170,17 @@ namespace AiProductivityCoach.Api.Auth
         // Only "active" is cached, so a suspension takes effect within StatusCacheLifetime at the latest.
         private static readonly TimeSpan StatusCacheLifetime = TimeSpan.FromSeconds(30);
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> ActiveUntil = new();
+
+        private async Task<bool> HasActiveCompanyMembershipAsync(string uid)
+        {
+            var snapshot = await _firestore.Collection(AiProductivityCoach.Api.AiPublishing.Domain.AiCollections.Members)
+                .WhereEqualTo("uid", uid)
+                .Limit(20)
+                .GetSnapshotAsync();
+
+            return snapshot.Documents.Any(doc =>
+                doc.TryGetValue<string>("status", out var status) && status == "active");
+        }
 
         private async Task<string> ResolveAccountStatusAsync(string uid)
         {

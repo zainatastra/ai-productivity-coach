@@ -46,7 +46,9 @@ namespace AiProductivityCoach.Api.Controllers
                 uid,
                 email,
                 role,
-                status
+                status,
+                // A regular account that may also work as a company (the same login works in the company area).
+                canActAsPublisher = User.FindFirst("can_publish") != null
             });
         }
 

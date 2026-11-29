@@ -266,3 +266,90 @@ namespace AiProductivityCoach.Api.Tests
             Assert.Equal(can, ClaimRules.CanDecide(state));
     }
 }
+
+namespace AiProductivityCoach.Api.Tests
+{
+    public class InviteAccountTests
+    {
+        [Theory]
+        [InlineData(false, false, null, false, false, "none")]
+        [InlineData(true, false, null, false, false, "user")]            // a regular account has no role claim
+        [InlineData(true, false, "user", false, false, "user")]
+        [InlineData(true, false, "publisher", false, false, "publisher")]
+        [InlineData(true, false, "PUBLISHER", false, false, "publisher")]
+        [InlineData(true, false, null, false, true, "publisher")]        // a regular account that may also act as a company
+        [InlineData(true, false, "admin", false, false, "admin")]
+        [InlineData(true, false, "admin", false, true, "admin")]         // admin always wins
+        [InlineData(true, false, null, true, false, "admin")]            // listed in AdminEmails
+        [InlineData(true, true, "publisher", false, false, "disabled")]  // a disabled account is never usable
+        [InlineData(true, false, "something-else", false, false, "user")]
+        public void TellsWhatKindOfAccountAnInvitedEmailHas(bool exists, bool disabled, string? role, bool configuredAdmin, bool canPublish, string expected) =>
+            Assert.Equal(expected, AiProductivityCoach.Api.AiPublishing.Review.InviteAccounts.KindOf(exists, disabled, role, configuredAdmin, canPublish));
+
+        [Theory]
+        [InlineData("user", true)]
+        [InlineData("admin", false)]      // administrators are never given it
+        [InlineData("publisher", false)]  // already a company account
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void OnlyAPlainUserCanBeGivenCompanyAccess(string? role, bool allowed) =>
+            Assert.Equal(allowed, AiProductivityCoach.Api.AiPublishing.Review.InviteAccounts.CanGetCompanyAccess(role));
+    }
+
+    public class RoleResolutionTests
+    {
+        [Theory]
+        [InlineData("user", "true", true)]
+        [InlineData("user", "True", true)]
+        [InlineData("user", "false", false)]
+        [InlineData("user", null, false)]
+        [InlineData("user", "yes", false)]       // only the exact server-set value counts
+        [InlineData("admin", "true", false)]     // never for an administrator
+        [InlineData("publisher", "true", false)] // nor for an account that already is a company
+        public void TheCompanyFlagOnlyCountsForARegularUserWithTheExactValue(string primary, string? claim, bool flagged) =>
+            Assert.Equal(flagged, AiProductivityCoach.Api.Auth.RoleResolution.IsFlagged(primary, claim));
+
+        [Theory]
+        [InlineData("user", true, true, "publisher")]    // regular account with the flag, on a company endpoint
+        [InlineData("user", true, false, "user")]        // ...on any other endpoint it is a regular user
+        [InlineData("user", false, true, "user")]        // without the flag it never becomes a company
+        [InlineData("admin", true, true, "admin")]       // an administrator is never changed
+        [InlineData("publisher", true, true, "publisher")]
+        [InlineData("publisher", false, false, "publisher")]
+        public void AFlaggedUserActsAsACompanyOnlyOnCompanyEndpoints(string primary, bool canPublish, bool needsPublisher, string expected) =>
+            Assert.Equal(expected, AiProductivityCoach.Api.Auth.RoleResolution.ForRequest(primary, canPublish, needsPublisher));
+
+        private static bool ControllerNeedsPublisher(System.Type controller) =>
+            AiProductivityCoach.Api.Auth.RoleResolution.NeedsPublisher(
+                controller.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
+                    .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>()
+                    .Select(a => ((string?)a.Policy, (string?)a.Roles)));
+
+        [Fact]
+        public void TheRealCompanyControllers_AreRecognisedAsCompanyEndpoints()
+        {
+            Assert.True(ControllerNeedsPublisher(typeof(AiProductivityCoach.Api.Controllers.AiCompanyController)));
+            Assert.True(ControllerNeedsPublisher(typeof(AiProductivityCoach.Api.Controllers.CompanyController)));
+        }
+
+        [Fact]
+        public void AdminAndSharedControllers_NeverActAsACompany()
+        {
+            Assert.False(ControllerNeedsPublisher(typeof(AiProductivityCoach.Api.Controllers.AiReviewController)));
+            Assert.False(ControllerNeedsPublisher(typeof(AiProductivityCoach.Api.Controllers.AiBookingController)));
+            Assert.False(ControllerNeedsPublisher(typeof(AiProductivityCoach.Api.Controllers.UserController)));
+            Assert.False(ControllerNeedsPublisher(typeof(AiProductivityCoach.Api.Controllers.AiInviteUpgradeController)));
+        }
+
+        [Fact]
+        public void CompanyPolicies_AreRecognised()
+        {
+            Assert.True(AiProductivityCoach.Api.Auth.RoleResolution.NeedsPublisher(new[] { ((string?)"PublisherOnly", (string?)null) }));
+            Assert.True(AiProductivityCoach.Api.Auth.RoleResolution.NeedsPublisher(new[] { ((string?)"PublisherOrAdmin", (string?)null) }));
+            Assert.True(AiProductivityCoach.Api.Auth.RoleResolution.NeedsPublisher(new[] { ((string?)null, (string?)"admin, publisher") }));
+            Assert.False(AiProductivityCoach.Api.Auth.RoleResolution.NeedsPublisher(new[] { ((string?)"AdminOnly", (string?)null) }));
+            Assert.False(AiProductivityCoach.Api.Auth.RoleResolution.NeedsPublisher(new[] { ((string?)null, (string?)null) }));
+            Assert.False(AiProductivityCoach.Api.Auth.RoleResolution.NeedsPublisher(Array.Empty<(string?, string?)>()));
+        }
+    }
+}

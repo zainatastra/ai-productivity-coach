@@ -65,16 +65,26 @@ namespace AiProductivityCoach.Api.Controllers
             if (info == null || !info.IsUsable) return Ok(new { valid = false });
 
             var accountExists = false;
+            var kind = InviteAccounts.None;
             try
             {
-                await FirebaseAuth.DefaultInstance.GetUserByEmailAsync(info.Email);
+                var user = await FirebaseAuth.DefaultInstance.GetUserByEmailAsync(info.Email);
                 accountExists = true;
+
+                var role = user.CustomClaims != null && user.CustomClaims.TryGetValue("role", out var raw) ? raw?.ToString() : null;
+                var configuredAdmin = (HttpContext.RequestServices.GetRequiredService<IConfiguration>().GetSection("AdminEmails").Get<List<string>>() ?? new())
+                    .Any(a => string.Equals(a, info.Email, StringComparison.OrdinalIgnoreCase));
+
+                var canPublish = user.CustomClaims != null && user.CustomClaims.TryGetValue("canPublish", out var rawFlag) &&
+                                 string.Equals(rawFlag?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+
+                kind = InviteAccounts.KindOf(true, user.Disabled, role, configuredAdmin, canPublish);
             }
             catch (FirebaseAuthException)
             {
             }
 
-            return Ok(new { valid = true, email = info.Email, providerName = await ProviderNameAsync(info.ProviderId), accountExists });
+            return Ok(new { valid = true, email = info.Email, providerName = await ProviderNameAsync(info.ProviderId), accountExists, accountKind = kind });
         }
 
         [HttpPost("accept-new")]
