@@ -54,9 +54,13 @@ namespace AiProductivityCoach.Api.Controllers
             {
                 var user = await FirebaseAuth.DefaultInstance.GetUserByEmailAsync(email);
 
-                var isPublisher = user.CustomClaims != null &&
-                                  user.CustomClaims.TryGetValue("role", out var role) &&
-                                  string.Equals(role?.ToString(), "publisher", StringComparison.OrdinalIgnoreCase);
+                // A company login is a publisher account, or a regular account that was already invited as a company (canPublish).
+                var claims = user.CustomClaims;
+                var isPublisher = claims != null && (
+                    (claims.TryGetValue("role", out var role) &&
+                     string.Equals(role?.ToString(), "publisher", StringComparison.OrdinalIgnoreCase)) ||
+                    (claims.TryGetValue("canPublish", out var can) &&
+                     string.Equals(can?.ToString(), "true", StringComparison.OrdinalIgnoreCase)));
 
                 return !user.Disabled && isPublisher ? user.Uid : null;
             }
