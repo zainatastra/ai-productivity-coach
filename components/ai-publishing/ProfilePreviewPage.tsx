@@ -23,85 +23,35 @@ type PreviewResponse = {
   };
 };
 
-export default function ProfilePreviewPage({ token }: { token: string }) {
-  const [data, setData] = useState<PreviewResponse | null>(null);
-  const [error, setError] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
+export type ProfileData = NonNullable<PreviewResponse["profile"]>;
 
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/ai/profile-preview/${encodeURIComponent(token)}`, { cache: "no-store" });
-        const body = (await res.json().catch(() => null)) as PreviewResponse | null;
-        if (!cancelled) {
-          if (res.ok && body) setData(body);
-          else setError(true);
-        }
-      } catch {
-        if (!cancelled) setError(true);
-      }
-    }, 0);
-
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [token]);
-
-  const lang: Lang = data?.language === "en" ? "en" : "de";
-  const t = (key: RKey) => rt(key, lang);
-
-  const content = data?.content || [];
-  const types = Array.from(new Set(content.map((c) => c.type)));
-  const [activeTab, setActiveTab] = useState("about");
-
-  if (error || (data && !data.valid)) {
-    return (
-      <div className="ppv-root ppv-center">
-        <style>{CSS}</style>
-        <div className="ppv-invalid"><ShieldAlert size={28} /><p>{t("pp_invalid")}</p></div>
-      </div>
-    );
-  }
-
-  if (!data) {
-    return (
-      <div className="ppv-root ppv-center">
-        <style>{CSS}</style>
-        <p className="ppv-muted">{t("pp_loading")}</p>
-      </div>
-    );
-  }
-
-  const profile = data.profile!;
-  const website = data.website ? (data.website.startsWith("http") ? data.website : `https://${data.website}`) : "";
-
+/** The company header (banner, logo, name, headline, tags). Shared by the private preview and the company's own page. */
+export function ProfileHero({ name, logoUrl, headerImageUrl, website, profile, t }: {
+  name: string; logoUrl?: string; headerImageUrl?: string; website?: string; profile: Partial<ProfileData> & { categories: string[] }; t: (key: RKey) => string;
+}) {
   return (
-    <div className="ppv-root">
-      <style>{CSS}</style>
-
-      <div className="ppv-shell">
-        <div className="ppv-badge"><ShieldAlert size={13} /> <span>{t("pp_badge")}</span></div>
-
         <section className="ppv-hero">
           <div className="ppv-banner">
-            {data.headerImageUrl
+            {headerImageUrl
               // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={data.headerImageUrl} alt="" />
+              ? <img src={headerImageUrl} alt="" />
               : <div className="ppv-banner-fallback" />}
           </div>
 
           <div className="ppv-identity">
             <div className="ppv-identity-main">
               <div className="ppv-logo">
-                {data.logoUrl ? (
+                {logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={data.logoUrl} alt={data.name} />
+                  <img src={logoUrl} alt={name} />
                 ) : (
                   <Building2 size={27} />
                 )}
               </div>
 
               <div style={{ minWidth: 0 }}>
-                <h1 className="ppv-name">{data.name}</h1>
+                <h1 className="ppv-name">{name}</h1>
                 <div className="ppv-headline">{profile.headline || profile.shortDescription}</div>
               </div>
             </div>
@@ -124,24 +74,14 @@ export default function ProfilePreviewPage({ token }: { token: string }) {
             {profile.phone && <span className="ppv-meta-pill"><Phone size={10} />{profile.phone}</span>}
           </div>
         </section>
+  );
+}
 
-        {types.length > 0 && (
-          <nav className="ppv-tabs">
-            <button className={`ppv-tab ${activeTab === "about" ? "active" : ""}`} onClick={() => setActiveTab("about")}>
-              {t("pp_about")}
-            </button>
-            {types.map((type) => (
-              <button key={type} className={`ppv-tab ${activeTab === type ? "active" : ""}`} onClick={() => setActiveTab(type)}>
-                <FileText size={11} />
-                {tr(CONTENT_TYPES[type], lang, type)}
-                <span className="ppv-tab-count">{content.filter((c) => c.type === type).length}</span>
-              </button>
-            ))}
-          </nav>
-        )}
+/** The "About us" texts: description, facts, specialties and contact. */
+export function ProfileAbout({ profile, t }: { profile: ProfileData; t: (key: RKey) => string }) {
+  return (
+    <>
 
-        {activeTab === "about" && (
-          <>
             {(profile.shortDescription || profile.overview) && (
               <div className="ppv-card">
                 <h2 className="ppv-h2">{t("pp_about")}</h2>
@@ -179,8 +119,86 @@ export default function ProfilePreviewPage({ token }: { token: string }) {
                 </div>
               </div>
             )}
-          </>
+    </>
+  );
+}
+
+export default function ProfilePreviewPage({ token }: { token: string }) {
+  const [data, setData] = useState<PreviewResponse | null>(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/ai/profile-preview/${encodeURIComponent(token)}`, { cache: "no-store" });
+        const body = (await res.json().catch(() => null)) as PreviewResponse | null;
+        if (!cancelled) {
+          if (res.ok && body) setData(body);
+          else setError(true);
+        }
+      } catch {
+        if (!cancelled) setError(true);
+      }
+    }, 0);
+
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [token]);
+
+  const lang: Lang = data?.language === "en" ? "en" : "de";
+  const t = (key: RKey) => rt(key, lang);
+
+  const content = data?.content || [];
+  const types = Array.from(new Set(content.map((c) => c.type)));
+  const [activeTab, setActiveTab] = useState("about");
+
+  if (error || (data && !data.valid)) {
+    return (
+      <div className="ppv-root ppv-center">
+        <style>{PPV_CSS}</style>
+        <div className="ppv-invalid"><ShieldAlert size={28} /><p>{t("pp_invalid")}</p></div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="ppv-root ppv-center">
+        <style>{PPV_CSS}</style>
+        <p className="ppv-muted">{t("pp_loading")}</p>
+      </div>
+    );
+  }
+
+  const profile = data.profile!;
+  const website = data.website ? (data.website.startsWith("http") ? data.website : `https://${data.website}`) : "";
+
+  return (
+    <div className="ppv-root">
+      <style>{PPV_CSS}</style>
+
+      <div className="ppv-shell">
+        <div className="ppv-badge"><ShieldAlert size={13} /> <span>{t("pp_badge")}</span></div>
+
+        <ProfileHero name={data.name || ""} logoUrl={data.logoUrl} headerImageUrl={data.headerImageUrl} website={website} profile={profile} t={t} />
+
+        {types.length > 0 && (
+          <nav className="ppv-tabs">
+            <button className={`ppv-tab ${activeTab === "about" ? "active" : ""}`} onClick={() => setActiveTab("about")}>
+              {t("pp_about")}
+            </button>
+            {types.map((type) => (
+              <button key={type} className={`ppv-tab ${activeTab === type ? "active" : ""}`} onClick={() => setActiveTab(type)}>
+                <FileText size={11} />
+                {tr(CONTENT_TYPES[type], lang, type)}
+                <span className="ppv-tab-count">{content.filter((c) => c.type === type).length}</span>
+              </button>
+            ))}
+          </nav>
         )}
+
+        {activeTab === "about" && <ProfileAbout profile={profile} t={t} />}
 
         {types.includes(activeTab) && (
           <div className="ppv-card">
@@ -201,7 +219,7 @@ export default function ProfilePreviewPage({ token }: { token: string }) {
   );
 }
 
-const CSS = `
+export const PPV_CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 *,*::before,*::after{box-sizing:border-box}
 

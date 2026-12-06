@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Mail, Send } from "lucide-react";
 import PerformanceDashboard from "./PerformanceDashboard";
 
@@ -58,25 +58,29 @@ export default function PerformanceAdminPanel({
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // The parent may hand over a new function on every render; a ref keeps it from restarting the loading.
+  const apiRef = useRef(api);
+  useEffect(() => { apiRef.current = api; });
+
   const loadSettings = useCallback(async () => {
-    const res = await api("/api/ai/analytics/settings");
+    const res = await apiRef.current("/api/ai/analytics/settings");
     if (res.ok) {
       setEnabled(!!res.data?.enabled);
       setLastRun({ at: res.data?.lastRunAt, text: res.data?.lastRun });
     }
-  }, [api]);
+  }, []);
 
   useEffect(() => {
     (async () => {
       await loadSettings();
-      const res = await api("/api/ai/analytics/providers");
+      const res = await apiRef.current("/api/ai/analytics/providers");
       if (res.ok && Array.isArray(res.data)) {
         setProviders(res.data);
         const first = res.data.find((p: ProviderRow) => p.live) || res.data[0];
         if (first) setProviderId(first.id);
       }
     })();
-  }, [api, loadSettings]);
+  }, [loadSettings]);
 
   const toggle = async () => {
     if (enabled === null) return;

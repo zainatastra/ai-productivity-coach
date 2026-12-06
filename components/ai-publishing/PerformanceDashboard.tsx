@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck, Download, Eye, FileDown, Info, Lightbulb, Loader2, MousePointerClick, Sparkles, TrendingDown, TrendingUp, UserRound } from "lucide-react";
 import { API_BASE_URL } from "@/services/api";
 
@@ -72,6 +72,10 @@ export default function PerformanceDashboard({
   const [failed, setFailed] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
 
+  // Callers often pass a fresh function on every render. Keeping it in a ref means it can never restart the loading.
+  const tokenRef = useRef(getToken);
+  useEffect(() => { tokenRef.current = getToken; });
+
   const url = useCallback(
     (pdf: boolean) => {
       const query = new URLSearchParams({ lang });
@@ -95,7 +99,7 @@ export default function PerformanceDashboard({
       setLoading(true);
       setFailed(false);
       try {
-        const token = await getToken();
+        const token = await tokenRef.current();
         if (!token) throw new Error("no token");
         const res = await fetch(url(false), { cache: "no-store", headers: { Authorization: `Bearer ${token}` } });
         if (!res.ok) throw new Error(String(res.status));
@@ -109,12 +113,12 @@ export default function PerformanceDashboard({
     })();
 
     return () => { cancelled = true; };
-  }, [providerId, url, getToken]);
+  }, [providerId, url]);
 
   const download = async () => {
     setPdfBusy(true);
     try {
-      const token = await getToken();
+      const token = await tokenRef.current();
       if (!token) return;
       const res = await fetch(url(true), { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) throw new Error(String(res.status));
@@ -163,7 +167,33 @@ export default function PerformanceDashboard({
         </button>
       </div>
 
-      {loading && <div className="pf-card pf-center"><Loader2 size={16} className="pf-spin" /> <span>{t.loading}</span></div>}
+      {loading && (
+        <div role="status" aria-label={t.loading} aria-busy="true">
+          <div className="pf-sk pf-sk-line" style={{ width: 150, marginBottom: 14 }} />
+          <div className="pf-kpis">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="pf-kpi">
+                <div className="pf-sk pf-sk-line" style={{ width: "60%", marginBottom: 14 }} />
+                <div className="pf-sk" style={{ width: "45%", height: 28, marginBottom: 10 }} />
+                <div className="pf-sk pf-sk-line" style={{ width: "35%" }} />
+              </div>
+            ))}
+          </div>
+          <div className="pf-card">
+            <div className="pf-sk pf-sk-line" style={{ width: 110, marginBottom: 14 }} />
+            <div className="pf-sk pf-sk-line" style={{ width: "95%", marginBottom: 8 }} />
+            <div className="pf-sk pf-sk-line" style={{ width: "80%" }} />
+          </div>
+          <div className="pf-card">
+            <div className="pf-sk pf-sk-line" style={{ width: 130, marginBottom: 16 }} />
+            <div className="pf-sk" style={{ width: "100%", height: 150 }} />
+          </div>
+          <div className="pf-two">
+            <div className="pf-card"><div className="pf-sk pf-sk-line" style={{ width: 140, marginBottom: 16 }} /><div className="pf-sk" style={{ width: "100%", height: 90 }} /></div>
+            <div className="pf-card"><div className="pf-sk pf-sk-line" style={{ width: 100, marginBottom: 16 }} /><div className="pf-sk" style={{ width: "100%", height: 90 }} /></div>
+          </div>
+        </div>
+      )}
       {!loading && failed && <div className="pf-card pf-error">{t.failed}</div>}
 
       {!loading && report && (
@@ -376,6 +406,10 @@ const CSS = `
 .pf-table td.title { font-weight:700; max-width:340px; }
 .pf-tag { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:700; background:#e0f2fe; color:#075985; }
 .pf-tag.webinar { background:#ede9fe; color:#5b21b6; } .pf-tag.article { background:#ccfbf1; color:#115e59; }
+.pf-sk { border-radius:10px; background:linear-gradient(90deg,#eef0f3 25%,#f8f9fb 37%,#eef0f3 63%); background-size:400% 100%; animation:pf-shimmer 1.4s ease infinite; }
+.pf-sk-line { height:12px; border-radius:999px; }
+@keyframes pf-shimmer { 0% { background-position:100% 50%; } 100% { background-position:0 50%; } }
+@media (prefers-reduced-motion: reduce) { .pf-sk { animation:none; } }
 .pf-spin { animation:pf-rot 1s linear infinite; } @keyframes pf-rot { to { transform:rotate(360deg); } }
 @media (max-width: 900px) { .pf-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } .pf-two { grid-template-columns:1fr; } }
 `;

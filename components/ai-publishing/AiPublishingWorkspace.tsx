@@ -534,13 +534,16 @@ export default function AiPublishingWorkspace({ getToken, language, onLanguageCh
 
   const cancelJob = async (jobId: string) => {
     const res = await api(`/api/ai/jobs/${jobId}/cancel`, { method: "POST" });
-    if (!res.ok) setSourceError(errorText(res));
+    // 409: the job had already finished on its own (the screen was a moment behind). Nothing to report: just refresh below.
+    if (!res.ok && res.code !== "job_not_cancellable") setSourceError(errorText(res));
+    else setSourceError("");
     if (provider) await loadDetail(provider.id, true);
   };
 
   const retryJob = async (jobId: string) => {
     const res = await api(`/api/ai/jobs/${jobId}/retry`, { method: "POST" });
-    if (!res.ok) setSourceError(errorText(res));
+    if (!res.ok && res.code !== "job_not_retryable") setSourceError(errorText(res));
+    else setSourceError("");
     if (provider) await loadDetail(provider.id, true);
   };
 

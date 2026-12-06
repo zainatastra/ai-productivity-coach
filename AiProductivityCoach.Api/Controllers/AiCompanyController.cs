@@ -1,3 +1,4 @@
+using AiProductivityCoach.Api.AiPublishing.Profile;
 using Google.Cloud.Firestore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -160,6 +161,38 @@ namespace AiProductivityCoach.Api.Controllers
             return Ok(new { email = actor.Email, providers, previewReady = _preview.Ready });
         }
 
+        /// <summary>The company's own profile (what the platform will show): banner, logo, name and the profile texts. Members of that company only.</summary>
+        [HttpGet("profile")]
+        public async Task<IActionResult> Profile([FromQuery] string? providerId)
+        {
+            var actor = Actor;
+            if (actor == null || actor.Role != AiRoles.CompanyPublisher) return Unauthorized();
+            if (string.IsNullOrWhiteSpace(providerId) || !await _members.IsMemberAsync(providerId, actor.UserId))
+                return Error(403, "forbidden", "This is not your company.");
+
+            var doc = await _firestore.Collection(AiCollections.Providers).Document(providerId).GetSnapshotAsync();
+            if (!doc.Exists) return Error(404, "not_found", "Company not found.");
+
+            var data = doc.ToDictionary();
+            var profile = ProfileFieldsMapper.Effective(data);
+
+            return Ok(new
+            {
+                id = doc.Id,
+                name = FirestoreApi.GetString(data, "name"),
+                website = FirestoreApi.GetString(data, "website"),
+                logoUrl = FirestoreApi.GetString(data, "logoUrl"),
+                headerImageUrl = FirestoreApi.GetString(data, "headerImageUrl"),
+                profile = new
+                {
+                    shortDescription = profile.ShortDescription, headline = profile.Headline, overview = profile.Overview,
+                    headquarters = profile.Headquarters, foundedYear = profile.FoundedYear, employeeRange = profile.EmployeeRange,
+                    specialties = profile.Specialties, categories = profile.Categories,
+                    email = profile.Email, phone = profile.Phone, address = profile.Address
+                }
+            });
+        }
+
         [HttpGet("contents")]
         public async Task<IActionResult> List()
         {
@@ -186,7 +219,7 @@ namespace AiProductivityCoach.Api.Controllers
                         ["id"] = row["id"], ["type"] = row.GetValueOrDefault("type"), ["title"] = row.GetValueOrDefault("title"),
                         ["status"] = status, ["wordCount"] = row.GetValueOrDefault("wordCount"),
                         ["currentVersion"] = row.GetValueOrDefault("currentVersion"), ["updatedAt"] = row.GetValueOrDefault("updatedAt"),
-                        ["coverUrl"] = row.GetValueOrDefault("coverUrl"), ["providerName"] = providerName,
+                        ["coverUrl"] = row.GetValueOrDefault("coverUrl"), ["providerName"] = providerName, ["providerId"] = providerId,
                         ["platforms"] = piecePlatforms.Where(memberPlatforms.Contains).ToList(),
                         ["marker"] = row.GetValueOrDefault("marker"),
                         ["hasPendingChanges"] = VersionApproval.HasPendingChanges(ToData(row)),

@@ -302,7 +302,7 @@ export const RT = {
   es_unknown: { de: "Unbekannter Platzhalter:", en: "Unknown placeholder:" },
   es_notConfigured: { de: "E-Mail-Versand ist nicht eingerichtet.", en: "Email sending is not configured." },
   es_unsaved: { de: "Ungespeicherte Änderungen", en: "Unsaved changes" },
-  pb_title: { de: "Profilseite (Phase 2)", en: "Profile page (Phase 2)" },
+  pb_title: { de: "Profilseite", en: "Profile page" },
   pb_help: { de: "Diese Felder bilden die öffentliche Profilseite ab, sobald der Anbieter später an EY ERIC/MIDRANGE gesendet wird. Ein leeres Feld übernimmt automatisch den KI-Wert; ein ausgefülltes Feld bleibt auch nach erneuter Recherche erhalten.", en: "These fields make up the public profile page once the provider is later sent to EY ERIC/MIDRANGE. A blank field automatically uses the AI value; a filled-in field survives a later re-research." },
   pb_open: { de: "Bearbeiten", en: "Edit" },
   pb_close: { de: "Schließen", en: "Close" },

@@ -57,10 +57,12 @@ import {
   ListOrdered,
   ChevronDown,
   MessageSquareText,
+  BarChart3,
 } from "lucide-react";
 import { publisherApp } from "@/services/firebase";
 import { API_BASE_URL } from "@/services/api";
 import { upload } from "@vercel/blob/client";
+import PublisherPerformance from "@/components/ai-publishing/PublisherPerformance";
 
 type PublisherMenu =
   | "overview"
@@ -73,6 +75,7 @@ type PublisherMenu =
   | "calendar"
   | "webinars"
   | "events"
+  | "performance"
   | "submit";
 
 type AccessInfo = {
@@ -121,6 +124,7 @@ const PAGE_TITLES: Record<PublisherMenu, string> = {
   calendar: "Calendar",
   webinars: "Webinars",
   events: "Events",
+  performance: "Performance",
   submit: "Preview & Submit",
 };
 
@@ -1074,6 +1078,7 @@ export default function PublisherDashboard() {
       { key: "calendar" as PublisherMenu, label: "Calendar", Icon: CalendarDays },
       { key: "webinars" as PublisherMenu, label: "Webinars", Icon: Video },
       { key: "events" as PublisherMenu, label: "Events", Icon: Sparkles },
+      { key: "performance" as PublisherMenu, label: "Performance", Icon: BarChart3 },
       { key: "submit" as PublisherMenu, label: "Preview & Submit", Icon: Send },
     ],
     []
@@ -8073,6 +8078,8 @@ export default function PublisherDashboard() {
                       )}
                     </AnimatePresence>
                   </div>
+                ) : activeMenu === "performance" ? (
+                  <PublisherPerformance />
                 ) : activeMenu === "submit" ? (
                   <div className="pub-foundation-wrap">
                     <div className="pub-foundation-card">

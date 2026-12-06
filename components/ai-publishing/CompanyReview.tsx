@@ -9,12 +9,14 @@ import { CONTENT_ERRORS, CONTENT_TYPES, ERRORS, EXTRA_ERRORS, Lang, TEXT, tr } f
 import { EditPanel } from "./DraftWorkspace";
 import { AIP_CSS } from "./aipStyles";
 import { BookingForm } from "./BookingPanels";
-import PerformanceDashboard from "./PerformanceDashboard";
+import { PPV_CSS, ProfileAbout, ProfileHero, type ProfileData } from "./ProfilePreviewPage";
 import { RT, rt, type RKey } from "./reviewText";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-type Row = { id: string; type: string; title: string; status: string; wordCount?: number; currentVersion?: number; updatedAt?: string; coverUrl?: string; providerName?: string; marker?: string; platforms?: string[] };
+type OwnProfile = { id: string; name: string; website: string; logoUrl: string; headerImageUrl: string; profile: ProfileData & { categories: string[] } };
+
+type Row = { providerId?: string; id: string; type: string; title: string; status: string; wordCount?: number; currentVersion?: number; updatedAt?: string; coverUrl?: string; providerName?: string; marker?: string; platforms?: string[] };
 
 const isPreview = (marker?: string) => marker === "unapproved" || marker === "pending_changes";
 
@@ -65,10 +67,10 @@ export default function CompanyReview() {
 
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [listType, setListType] = useState("");
   const [listPlatform, setListPlatform] = useState("");
   // The two pages of the overview: the content list, and how the profile and content perform.
-  const [overviewTab, setOverviewTab] = useState<"content" | "performance">("content");
+  const [overviewTab, setOverviewTab] = useState<string>("about");
+  const [profile, setProfile] = useState<OwnProfile | null>(null);
   const [perfProvider, setPerfProvider] = useState("");
   const [editing, setEditing] = useState(false);
   // The providers this person belongs to (and whether the MIDRANGE preview is switched on): for the "open preview" button.
@@ -136,6 +138,18 @@ export default function CompanyReview() {
     const timer = setTimeout(() => { void loadList(); }, 0);
     return () => clearTimeout(timer);
   }, [user, loadList]);
+
+  // The company's own profile (banner, logo, texts) for the page header.
+  const profileProviderId = perfProvider || me?.providers[0]?.id || "";
+  useEffect(() => {
+    if (!user || !profileProviderId) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const res = await api(`/api/ai/company/profile?providerId=${encodeURIComponent(profileProviderId)}`);
+      if (!cancelled && res.ok) setProfile(res.data);
+    }, 0);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [user, api, profileProviderId]);
 
   useEffect(() => {
     if (!user) return;
@@ -255,14 +269,18 @@ export default function CompanyReview() {
 
   /* ───────────── render ───────────── */
 
-  const shell = (children: React.ReactNode) => (
-    <div className="cr-root">
+  const shell = (children: React.ReactNode, compact = false) => (
+    <div className={`cr-root${compact ? " cr-wide" : ""}`}>
       <style>{CSS}</style>
       <header className="cr-top">
-        <div>
-          <h1 className="cr-h1">{t("c_title")}</h1>
-          <p className="cr-sub">{t("c_sub")}</p>
-        </div>
+        {compact ? (
+          <div className="cr-meta" style={{ margin: 0 }}>{user ? `${t("c_signedAs")} ${user.email}` : ""}</div>
+        ) : (
+          <div>
+            <h1 className="cr-h1">{t("c_title")}</h1>
+            <p className="cr-sub">{t("c_sub")}</p>
+          </div>
+        )}
         <div className="cr-top-right">
           <div className="cr-lang" role="group" aria-label="Language">
             <button className={lang === "de" ? "on" : ""} onClick={() => setLang("de")}>DE</button>
@@ -273,7 +291,7 @@ export default function CompanyReview() {
           )}
         </div>
       </header>
-      {user && <div className="cr-meta">{t("c_signedAs")} {user.email}</div>}
+      {user && !compact && <div className="cr-meta">{t("c_signedAs")} {user.email}</div>}
       {children}
     </div>
   );
@@ -533,113 +551,104 @@ export default function CompanyReview() {
     );
   }
 
-  /* list view */
+  /* list view: the company's own page, laid out like its public profile */
   const providersForStats = me?.providers ?? [];
-  const activePerfProvider = perfProvider || providersForStats[0]?.id || "";
-  const overviewTabs = (
-    <div className="cr-row" style={{ marginBottom: 14 }} role="tablist">
-      {([["content", lang === "de" ? "Inhalte" : "Content"], ["performance", lang === "de" ? "Leistung" : "Performance"]] as const).map(([key, label]) => (
-        <button key={key} className="cr-chip" role="tab" aria-selected={overviewTab === key}
-          style={overviewTab === key ? { background: "#111827", color: "#fff", borderColor: "#111827" } : undefined}
-          onClick={() => setOverviewTab(key)}>
-          <span>{label}</span>
-        </button>
-      ))}
-    </div>
-  );
-
-  if (overviewTab === "performance") {
-    return shell(
-      <>
-        {overviewTabs}
-        {providersForStats.length > 1 && (
-          <div className="cr-row" style={{ marginBottom: 12 }}>
-            {providersForStats.map((p) => (
-              <button key={p.id} className="cr-chip" aria-pressed={activePerfProvider === p.id}
-                style={activePerfProvider === p.id ? { background: "#0284c7", color: "#fff", borderColor: "#0284c7" } : undefined}
-                onClick={() => setPerfProvider(p.id)}>
-                <span>{p.name}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {activePerfProvider ? (
-          <PerformanceDashboard key={activePerfProvider} providerId={activePerfProvider} lang={lang} mode="company"
-            getToken={async () => (user ? user.getIdToken() : null)} />
-        ) : (
-          <div className="cr-card"><Loader2 size={16} className="cr-spin" /> <span>{t("c_loading")}</span></div>
-        )}
-      </>,
-    );
-  }
+  const activeProvider = perfProvider || providersForStats[0]?.id || "";
+  const ownRows = (rows ?? []).filter((r) => !activeProvider || !r.providerId || r.providerId === activeProvider);
+  const contentTypes = Array.from(new Set(ownRows.map((r) => r.type)));
+  const shownTab = overviewTab === "about" || contentTypes.includes(overviewTab) ? overviewTab : "about";
+  const website = profile?.website ? (profile.website.startsWith("http") ? profile.website : `https://${profile.website}`) : "";
 
   return shell(
-    <>
-      {overviewTabs}
+    <div className="ppv-root cr-own">
+      <style>{PPV_CSS}</style>
       {error && <div className="cr-error">{error}</div>}
-      {me?.previewReady && me.providers.filter((p) => p.platforms.includes("midrange")).map((p) => (
-        <div key={p.id} className="cr-card" style={{ padding: 16 }}>
+
+      {providersForStats.length > 1 && (
+        <div className="cr-row" style={{ marginBottom: 12 }}>
+          {providersForStats.map((p) => (
+            <button key={p.id} className="cr-chip" aria-pressed={activeProvider === p.id}
+              style={activeProvider === p.id ? { background: "#0284c7", color: "#fff", borderColor: "#0284c7" } : undefined}
+              onClick={() => { setPerfProvider(p.id); setProfile(null); setOverviewTab("about"); }}>
+              <span>{p.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {profile ? (
+        <ProfileHero name={profile.name} logoUrl={profile.logoUrl} headerImageUrl={profile.headerImageUrl} website={website}
+          profile={profile.profile} t={(key) => rt(key, lang)} />
+      ) : (
+        <div className="cr-card"><Loader2 size={16} className="cr-spin" /> <span>{t("c_loading")}</span></div>
+      )}
+
+      {me?.previewReady && me.providers.filter((p) => p.platforms.includes("midrange") && p.id === activeProvider).map((p) => (
+        <div key={p.id} className="ppv-card" style={{ padding: 18 }}>
           <p className="cr-help" style={{ margin: "0 0 10px" }}>{p.name}: {t("pv_help")}</p>
           <button className="cr-btn" onClick={() => openPreview(p.id)}><span>{t("pv_open")}</span></button>
         </div>
       ))}
-      {rows === null ? (
-        <div className="cr-card"><Loader2 size={16} className="cr-spin" /> <span>{t("c_loading")}</span></div>
-      ) : rows.length === 0 ? (
-        <div className="cr-card"><p>{t("c_empty")}</p></div>
-      ) : (
-        <>
-        <div className="cr-row" style={{ marginBottom: 12 }}>
-          {[{ key: "", label: t("mk_all") as string }, ...Array.from(new Set(rows.map((r) => r.type))).map((type) => ({ key: type, label: tr(CONTENT_TYPES[type], lang, type) }))].map((tab) => {
-            const inTab = rows.filter((r) => !tab.key || r.type === tab.key);
-            const preview = inTab.filter((r) => isPreview(r.marker)).length;
-            return (
-              <button key={tab.key || "all"} className="cr-chip" aria-pressed={listType === tab.key}
-                style={listType === tab.key ? { background: "#111827", color: "#fff", borderColor: "#111827" } : undefined}
-                onClick={() => setListType(tab.key)}>
-                <span>{tab.label}</span>{" "}
-                <span className="cr-pill" title={t("mk_total")}><span>{inTab.length}</span></span>
-                {preview > 0 && <>{" "}<span className="cr-pill amber" title={t("mk_preview")}><span>{preview}</span></span></>}
-              </button>
-            );
-          })}
-        </div>
-        {Array.from(new Set(rows.flatMap((r) => r.platforms || []))).length > 1 && (
-          <div className="cr-row" style={{ marginBottom: 12 }}>
-            {["", ...Array.from(new Set(rows.flatMap((r) => r.platforms || [])))].map((platform) => (
-              <button key={platform || "all"} className="cr-chip" aria-pressed={listPlatform === platform}
-                style={listPlatform === platform ? { background: "#111827", color: "#fff", borderColor: "#111827" } : undefined}
-                onClick={() => setListPlatform(platform)}>
-                <span>{platform ? t(`platform_${platform}` as RKey) : t("pf_all")}</span>{" "}
-                <span className="cr-pill"><span>{rows.filter((r) => !platform || (r.platforms || []).includes(platform)).length}</span></span>
-              </button>
-            ))}
+
+      <nav className="ppv-tabs" role="tablist">
+        <button className={`ppv-tab ${shownTab === "about" ? "active" : ""}`} role="tab" aria-selected={shownTab === "about"} onClick={() => setOverviewTab("about")}>
+          {t("pp_about")}
+        </button>
+        {contentTypes.map((type) => (
+          <button key={type} className={`ppv-tab ${shownTab === type ? "active" : ""}`} role="tab" aria-selected={shownTab === type} onClick={() => setOverviewTab(type)}>
+            <FileText size={11} />
+            {tr(CONTENT_TYPES[type], lang, type)}
+            <span className="ppv-tab-count">{ownRows.filter((r) => r.type === type).length}</span>
+          </button>
+        ))}
+      </nav>
+
+      {shownTab === "about" && profile && <ProfileAbout profile={profile.profile} t={(key) => rt(key, lang)} />}
+
+      {contentTypes.includes(shownTab) && (
+        <div className="ppv-card">
+          <h2 className="ppv-h2">{tr(CONTENT_TYPES[shownTab], lang, shownTab)}</h2>
+          {Array.from(new Set(ownRows.flatMap((r) => r.platforms || []))).length > 1 && (
+            <div className="cr-row" style={{ marginBottom: 12 }}>
+              {["", ...Array.from(new Set(ownRows.flatMap((r) => r.platforms || [])))].map((platform) => (
+                <button key={platform || "all"} className="cr-chip" aria-pressed={listPlatform === platform}
+                  style={listPlatform === platform ? { background: "#111827", color: "#fff", borderColor: "#111827" } : undefined}
+                  onClick={() => setListPlatform(platform)}>
+                  <span>{platform ? t(`platform_${platform}` as RKey) : t("pf_all")}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="cr-list">
+            {ownRows.filter((r) => r.type === shownTab && (!listPlatform || (r.platforms || []).includes(listPlatform))).map((r) => {
+              const Icon = ICONS[r.type] || FileText;
+              return (
+                <button key={r.id} className="cr-item" onClick={() => open(r.id)} disabled={loading}>
+                  <span className="cr-item-icon"><Icon size={18} /></span>
+                  <span className="cr-item-main">
+                    <strong>{r.title}</strong>
+                    <span>{r.providerName} · {r.wordCount} {t("c_words")} · {t("c_version")} {r.currentVersion}</span>
+                  </span>
+                  {(r.platforms || []).map((p) => <span key={p} className="cr-pill blue"><span>{t(`platform_${p}` as RKey)}</span></span>)}
+                  {isPreview(r.marker) && <span className="cr-pill amber"><span>{t(`mk_${r.marker}` as RKey)}</span></span>}
+                  <span className={`cr-pill ${TONE[r.status] || "gray"}`}><span>{statusText(r.status, lang)}</span></span>
+                </button>
+              );
+            })}
           </div>
-        )}
-        <div className="cr-list">
-          {rows.filter((r) => (!listType || r.type === listType) && (!listPlatform || (r.platforms || []).includes(listPlatform))).map((r) => {
-            const Icon = ICONS[r.type] || FileText;
-            return (
-              <button key={r.id} className="cr-item" onClick={() => open(r.id)} disabled={loading}>
-                <span className="cr-item-icon"><Icon size={18} /></span>
-                <span className="cr-item-main">
-                  <strong>{r.title}</strong>
-                  <span>{r.providerName} · {tr(CONTENT_TYPES[r.type], lang, r.type)} · {r.wordCount} {t("c_words")} · {t("c_version")} {r.currentVersion}</span>
-                </span>
-                {(r.platforms || []).map((p) => <span key={p} className="cr-pill blue"><span>{t(`platform_${p}` as RKey)}</span></span>)}
-                {isPreview(r.marker) && <span className="cr-pill amber"><span>{t(`mk_${r.marker}` as RKey)}</span></span>}
-                <span className={`cr-pill ${TONE[r.status] || "gray"}`}><span>{statusText(r.status, lang)}</span></span>
-              </button>
-            );
-          })}
         </div>
-        </>
       )}
-    </>,
+
+      {rows !== null && rows.length === 0 && shownTab === "about" && (
+        <div className="ppv-card"><p>{t("c_empty")}</p></div>
+      )}
+    </div>,
+    true,
   );
 }
 
 const CSS = `
+.cr-root.cr-wide { max-width:1180px; }
 .cr-root { font-family:"Plus Jakarta Sans",system-ui,sans-serif; color:#111827; max-width:860px; margin:0 auto; padding:32px 16px 64px; }
 .cr-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; margin-bottom:8px; }
 .cr-top-right { display:flex; align-items:center; gap:10px; }
