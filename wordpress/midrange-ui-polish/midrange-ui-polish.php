@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MIDRANGE UI Polish
  * Description: Visual refinements for the MIDRANGE site. Loads its CSS from a GitHub repository, so design changes go live by pushing to GitHub. CSS only, no content or data changes. Deactivate to return to the old look.
- * Version: 0.3.3
+ * Version: 0.3.4
  * Author: AI Publishing
  * Text Domain: midrange-ui-polish
  */
@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('MRUP_VERSION', '0.3.3');
+define('MRUP_VERSION', '0.3.4');
 define('MRUP_DIR', plugin_dir_path(__FILE__));
 define('MRUP_OPT', 'mrup_settings');     // repo, branch, path, token, minutes
 define('MRUP_CSS', 'mrup_remote_css');   // last good CSS from GitHub
@@ -419,3 +419,40 @@ add_action('init', function () {
     wp_safe_redirect(home_url('/'));
     exit;
 }, 1);
+
+/* ------------------------------------------------------------------
+   After logging in at /login-2/, send the user to the provider dashboard.
+   Runs after the theme's and Paid Memberships Pro's own login redirects.
+   Only applies when the login started on /login-2/. A login that was meant
+   to continue to another page keeps its target. Pure members (no provider
+   account) are left alone because they have no dashboard.
+   ------------------------------------------------------------------ */
+
+add_filter('login_redirect', function ($redirect_to, $requested, $user) {
+    if (!($user instanceof WP_User) || is_wp_error($user)) {
+        return $redirect_to;
+    }
+
+    $is_login_page = function ($url) {
+        $path = wp_parse_url((string) $url, PHP_URL_PATH);
+        return is_string($path) && preg_match('#^/login-2/?$#', $path);
+    };
+
+    $referer = isset($_SERVER['HTTP_REFERER']) ? wp_unslash($_SERVER['HTTP_REFERER']) : '';
+    $from_login_page = $is_login_page($requested) || $is_login_page($redirect_to) || $is_login_page($referer);
+
+    // A real target other than the login page or the home page: keep it
+    $req_path = wp_parse_url((string) $requested, PHP_URL_PATH);
+    $has_other_target = $requested !== '' && is_string($req_path) && $req_path !== '/' && !$is_login_page($requested);
+
+    if (!$from_login_page || $has_other_target) {
+        return $redirect_to;
+    }
+
+    $roles = (array) $user->roles;
+    if (in_array('member', $roles, true) && !in_array('anbieter', $roles, true) && !in_array('administrator', $roles, true)) {
+        return $redirect_to;
+    }
+
+    return home_url('/anbieter-dashboard/');
+}, 9999, 3);
