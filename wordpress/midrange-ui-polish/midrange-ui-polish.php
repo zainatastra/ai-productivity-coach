@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MIDRANGE UI Polish
  * Description: Visual refinements for the MIDRANGE site. Loads its CSS from a GitHub repository, so design changes go live by pushing to GitHub. CSS only, no content or data changes. Deactivate to return to the old look.
- * Version: 0.4.0
+ * Version: 0.4.1
  * Author: AI Publishing
  * Text Domain: midrange-ui-polish
  */
@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('MRUP_VERSION', '0.4.0');
+define('MRUP_VERSION', '0.4.1');
 define('MRUP_DIR', plugin_dir_path(__FILE__));
 define('MRUP_OPT', 'mrup_settings');     // repo, branch, path, token, minutes
 define('MRUP_CSS', 'mrup_remote_css');   // last good CSS from GitHub
@@ -482,8 +482,8 @@ add_action('wp_footer', function () {
         return trim((string) $v);
     };
 
-    $name    = get_the_title($id);
-    $address = preg_replace('/\s*[\r\n]+\s*/', ', ', trim(wp_strip_all_tags($field('anbieter_anschrift'))));
+    $name    = wp_specialchars_decode(get_the_title($id), ENT_QUOTES);
+    $address = wp_specialchars_decode(preg_replace('/\s*[\r\n]+\s*/', ', ', trim(wp_strip_all_tags($field('anbieter_anschrift')))), ENT_QUOTES);
     $phone   = $field('anbieter_telefon');
     $email   = $field('anbieter-email');
     $web     = $field('anbieter_webseite');
@@ -493,7 +493,7 @@ add_action('wp_footer', function () {
     $terms = get_the_terms($id, 'anbieter_kategorie');
     if ($terms && !is_wp_error($terms)) {
         foreach ($terms as $t) {
-            $chips[] = ['type' => 'tag', 'label' => $t->name, 'href' => ''];
+            $chips[] = ['type' => 'tag', 'label' => wp_specialchars_decode($t->name, ENT_QUOTES), 'href' => ''];
         }
     }
     if ($address !== '') {
@@ -537,18 +537,18 @@ add_action('wp_footer', function () {
     // Side boxes on the "Über uns" tab
     $aside = [];
     if ($address !== '') {
-        $aside[] = ['title' => 'Hauptsitz', 'lines' => [['label' => $address, 'href' => '']]];
+        $aside[] = ['title' => 'Hauptsitz', 'lines' => [['label' => $address, 'href' => '', 'type' => 'pin']]];
     }
     $contact = [];
     if ($phone !== '') {
-        $contact[] = ['label' => $phone, 'href' => 'tel:' . preg_replace('/[^0-9+]/', '', $phone)];
+        $contact[] = ['label' => $phone, 'href' => 'tel:' . preg_replace('/[^0-9+]/', '', $phone), 'type' => 'phone'];
     }
     if ($email !== '') {
-        $contact[] = ['label' => $email, 'href' => 'mailto:' . $email];
+        $contact[] = ['label' => $email, 'href' => 'mailto:' . $email, 'type' => 'mail'];
     }
     if ($web !== '') {
         $host = wp_parse_url($web, PHP_URL_HOST);
-        $contact[] = ['label' => $host ? preg_replace('/^www\./', '', $host) : $web, 'href' => esc_url_raw($web)];
+        $contact[] = ['label' => $host ? preg_replace('/^www\./', '', $host) : $web, 'href' => esc_url_raw($web), 'type' => 'globe'];
     }
     if ($contact) {
         $aside[] = ['title' => 'Kontakt', 'lines' => $contact];
@@ -571,6 +571,20 @@ add_action('wp_footer', function () {
             phone: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8.1 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>',
             mail:  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>'
         };
+        function svg(path) {
+            return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
+        }
+        ICON.globe = svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>');
+        var TABICON = [
+            svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'),
+            svg('<path d="M4 5h13a1 1 0 0 1 1 1v13H6a2 2 0 0 1-2-2z"/><path d="M18 9h2v8a2 2 0 0 1-2 2M8 9h6M8 13h6"/>'),
+            svg('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>'),
+            svg('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>'),
+            svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>'),
+            svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+            svg('<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/>'),
+            svg('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>')
+        ];
         function el(tag, cls, text) {
             var e = document.createElement(tag);
             if (cls) e.className = cls;
@@ -596,9 +610,14 @@ add_action('wp_footer', function () {
 
         // 2. Counts on the tabs
         var tabs = document.querySelectorAll('.anbieter-tabs-nav .anbieter-tab');
-        D.counts.forEach(function (n, i) {
-            if (n === null || !tabs[i]) return;
-            tabs[i].appendChild(el('span', 'mrup-count', String(n)));
+        tabs.forEach(function (t, i) {
+            if (TABICON[i]) {
+                var ti = el('span', 'mrup-tab-ico');
+                ti.innerHTML = TABICON[i];
+                t.insertBefore(ti, t.firstChild);
+            }
+            var n = D.counts[i];
+            if (n !== null && n !== undefined) t.appendChild(el('span', 'mrup-count', String(n)));
         });
 
         // 3. "Über uns": title and side boxes
@@ -611,9 +630,14 @@ add_action('wp_footer', function () {
                     var box = el('div', 'mrup-box');
                     box.appendChild(el('h4', 'mrup-box__title', b.title));
                     b.lines.forEach(function (l) {
+                        var row = el('div', 'mrup-box__row');
+                        var ic = el('span', 'mrup-ico');
+                        ic.innerHTML = ICON[l.type] || '';
                         var n = l.href ? el('a', 'mrup-box__line', l.label) : el('span', 'mrup-box__line', l.label);
                         if (l.href) n.setAttribute('href', l.href);
-                        box.appendChild(n);
+                        row.appendChild(ic);
+                        row.appendChild(n);
+                        box.appendChild(row);
                     });
                     aside.appendChild(box);
                 });

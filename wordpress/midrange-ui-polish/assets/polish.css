@@ -547,15 +547,18 @@ html.mrup-modal-open { overflow: hidden; }
    rules must be updated.
    ------------------------------------------------------------- */
 
+/* Content width: wider than the theme's 1200px box, centered, 32px free on each side */
+body.single-anbieter { --mrup-w: min(1280px, calc(100vw - 64px)); }
+
 body.single-anbieter .breadcrumbs,
 body.single-anbieter .breadcrumbs a { font-size: 13px; }
 
 /* ---------- Banner ---------- */
 body.single-anbieter .elementor-element.elementor-element-ee3b268 {
   position: relative;
-  width: calc(100% - 48px) !important;
-  max-width: 1180px !important;
-  margin: 28px auto 0 !important;
+  width: var(--mrup-w) !important;
+  max-width: none !important;
+  margin: 28px 0 0 calc(50% - var(--mrup-w) / 2) !important;
   padding: 0 !important;
   overflow: hidden;
   border-radius: 36px 36px 0 0;
@@ -586,9 +589,9 @@ body.single-anbieter .elementor-element-ee3b268:hover img { transform: scale(1.0
 /* ---------- Name / logo card ---------- */
 body.single-anbieter .elementor-element.elementor-element-87fb745 {
   position: relative;
-  width: calc(100% - 48px) !important;
-  max-width: 1180px !important;
-  margin: 0 auto 28px !important;
+  width: var(--mrup-w) !important;
+  max-width: none !important;
+  margin: 0 0 28px calc(50% - var(--mrup-w) / 2) !important;
   padding: 0 36px 30px !important;
   background: #fff;
   border: 1px solid #ececec;
@@ -634,7 +637,7 @@ body.single-anbieter .elementor-element-87fb745 .elementor-element-e8ac2ba { gri
 
 body.single-anbieter .elementor-element-87fb745 .elementor-element-c1424a0 .elementor-heading-title {
   margin: 0;
-  font-size: clamp(1.7rem, 3.2vw, 2.4rem);
+  font-size: clamp(1.55rem, 2.6vw, 2.05rem);
   font-weight: 800;
   line-height: 1.12;
   letter-spacing: -.8px;
@@ -643,10 +646,12 @@ body.single-anbieter .elementor-element-87fb745 .elementor-element-c1424a0 .elem
 
 body.single-anbieter .elementor-element-87fb745 .elementor-element-346fef2,
 body.single-anbieter .elementor-element-87fb745 .elementor-element-346fef2 * {
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: 14.5px;
+  line-height: 1.55;
   color: #777;
 }
+
+body.single-anbieter .elementor-element-87fb745 .elementor-element-346fef2 { max-width: 72ch; }
 
 /* Website button: red pill with an arrow */
 body.single-anbieter .elementor-element-87fb745 .elementor-element-e8ac2ba .elementor-button {
@@ -713,6 +718,10 @@ body.single-anbieter .elementor-element-87fb745 .elementor-element-4554a9c img {
   border-radius: 20px;
 }
 
+/* Everything in the logo column except the logo itself (icon list, address,
+   divider, ...) is replaced by the chips below */
+body.single-anbieter .elementor-element-87fb745 .elementor-element-4bd8336 .elementor-widget:not(.elementor-element-4554a9c) { display: none !important; }
+
 /* Contact icon list and its line are replaced by the chips below */
 body.single-anbieter .elementor-element-87fb745 .elementor-element-bd7f79e,
 body.single-anbieter .elementor-element-87fb745 .elementor-element-0162152,
@@ -753,9 +762,9 @@ a.mrup-chip:hover { color: #b4001d !important; border-color: #b4001d; box-shadow
 
 /* ---------- Tabs ---------- */
 body.single-anbieter .elementor-element.elementor-element-21a0bc3 {
-  width: calc(100% - 48px) !important;
-  max-width: 1180px !important;
-  margin: 0 auto 22px !important;
+  width: var(--mrup-w) !important;
+  max-width: none !important;
+  margin: 0 0 22px calc(50% - var(--mrup-w) / 2) !important;
   padding: 0 !important;
 }
 
@@ -767,9 +776,16 @@ body.single-anbieter .elementor-element-21a0bc3 .elementor-widget-wrap {
 }
 
 .anbieter-tabs-nav {
-  display: flex;
-  flex-wrap: wrap;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-start !important;
+  align-items: center;
   gap: 10px;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
 html body .anbieter-tab {
@@ -838,9 +854,9 @@ html body .anbieter-tab.is-disabled .mrup-count { color: #b8b8b8; background: #f
 
 /* ---------- Tab panels: rounded cards ---------- */
 body.single-anbieter .elementor-section.anbieter-tab-section {
-  width: calc(100% - 48px) !important;
-  max-width: 1180px !important;
-  margin: 0 auto 48px !important;
+  width: var(--mrup-w) !important;
+  max-width: none !important;
+  margin: 0 0 48px calc(50% - var(--mrup-w) / 2) !important;
   padding: 34px 36px !important;
   box-sizing: border-box;
   background: #fff;
@@ -869,7 +885,7 @@ body.single-anbieter .anbieter-tab-section > .elementor-container > .elementor-c
   grid-column: 1 / -1;
   margin: 0 0 18px;
   padding: 0;
-  font-size: 1.6rem;
+  font-size: 1.4rem;
   font-weight: 800;
   letter-spacing: -.4px;
   color: #1a1a1a;
@@ -879,8 +895,8 @@ body.single-anbieter .anbieter-tab-section > .elementor-container > .elementor-c
 
 #anbieter-about .elementor-widget-text-editor p,
 #anbieter-about .elementor-widget-text-editor li {
-  font-size: 16px;
-  line-height: 1.8;
+  font-size: 15px;
+  line-height: 1.75;
   color: #444;
 }
 
@@ -922,10 +938,7 @@ a.mrup-box__line:hover { color: #b4001d !important; }
 }
 
 @media (max-width: 640px) {
-  body.single-anbieter .elementor-element.elementor-element-ee3b268,
-  body.single-anbieter .elementor-element.elementor-element-87fb745,
-  body.single-anbieter .elementor-element.elementor-element-21a0bc3,
-  body.single-anbieter .elementor-section.anbieter-tab-section { width: calc(100% - 24px) !important; }
+  body.single-anbieter { --mrup-w: calc(100vw - 24px); }
 
   body.single-anbieter .elementor-element.elementor-element-ee3b268 { margin-top: 14px !important; border-radius: 26px 26px 0 0; }
   body.single-anbieter .elementor-element-ee3b268 img { height: 190px !important; }
@@ -943,3 +956,24 @@ a.mrup-box__line:hover { color: #b4001d !important; }
   html body .anbieter-tab { height: 40px; padding: 0 16px !important; font-size: 12px !important; }
   body.single-anbieter .elementor-section.anbieter-tab-section { padding: 24px 20px !important; border-radius: 26px; }
 }
+
+/* ---------- Soft icons ---------- */
+.mrup-tab-ico { display: inline-flex; margin-right: 8px; opacity: .85; }
+.mrup-tab-ico svg { width: 16px; height: 16px; }
+
+.mrup-ico {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: #b4001d;
+  background: #fdf2f4;
+  border-radius: 50%;
+}
+
+.mrup-ico svg { width: 16px; height: 16px; }
+
+.mrup-box__row { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
+.mrup-box__row .mrup-box__line { min-width: 0; }
