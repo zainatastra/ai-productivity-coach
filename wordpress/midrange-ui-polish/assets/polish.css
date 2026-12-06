@@ -322,3 +322,38 @@ body:has(.pmpro_login_wrap) .pmpro {
 .pmpro_login_wrap input[type="checkbox"] {
   border-radius: 6px;
 }
+
+/* -------------------------------------------------------------
+   3c. Login page: pill shapes that the theme could not override
+   The theme/PMPro set the corner radius with higher priority, so these
+   use !important and cover every field and button inside the login form.
+   ------------------------------------------------------------- */
+
+.pmpro_login_wrap input[type="text"],
+.pmpro_login_wrap input[type="email"],
+.pmpro_login_wrap input[type="password"],
+.pmpro_login_wrap .pmpro_form_input,
+.pmpro_login_wrap .pmpro_form_input-text,
+.pmpro_login_wrap .pmpro_form_input-password,
+#loginform input[type="text"],
+#loginform input[type="password"] {
+  border-radius: 999px !important;
+  padding-left: 24px !important;
+  padding-right: 24px !important;
+}
+
+.pmpro_login_wrap input[type="submit"],
+.pmpro_login_wrap button[type="submit"],
+.pmpro_login_wrap .pmpro_btn,
+.pmpro_login_wrap .pmpro_btn-submit,
+#loginform input[type="submit"] {
+  border-radius: 999px !important;
+}
+
+.pmpro_login_wrap .pmpro_card {
+  border-radius: 28px !important;
+}
+
+.pmpro_login_wrap input[type="checkbox"] {
+  border-radius: 6px !important;
+}

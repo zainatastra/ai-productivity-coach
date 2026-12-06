@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MIDRANGE UI Polish
  * Description: Visual refinements for the MIDRANGE site. Loads its CSS from a GitHub repository, so design changes go live by pushing to GitHub. CSS only, no content or data changes. Deactivate to return to the old look.
- * Version: 0.3.0
+ * Version: 0.3.1
  * Author: AI Publishing
  * Text Domain: midrange-ui-polish
  */
@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('MRUP_VERSION', '0.3.0');
+define('MRUP_VERSION', '0.3.1');
 define('MRUP_DIR', plugin_dir_path(__FILE__));
 define('MRUP_OPT', 'mrup_settings');     // repo, branch, path, token, minutes
 define('MRUP_CSS', 'mrup_remote_css');   // last good CSS from GitHub
@@ -269,3 +269,51 @@ add_filter('gettext', function ($translated, $original) {
     }
     return $translated;
 }, 30, 2);
+
+/* ------------------------------------------------------------------
+   Header button: when someone is logged in, "Login" becomes "Logout".
+   The theme prints a fixed link to the login page. This swaps its text
+   and its address (a real WordPress logout link, back to the home page).
+   Logged-in visitors only, header and mobile menu only.
+   ------------------------------------------------------------------ */
+
+add_action('wp_footer', function () {
+    if (!is_user_logged_in()) {
+        return;
+    }
+    $logout = wp_logout_url(home_url('/'));
+    ?>
+    <script id="mrup-logout">
+    (function () {
+        var url = <?php echo wp_json_encode($logout); ?>;
+        var label = 'Logout';
+        var scope = '.smart-head a, .smart-head-mobile a, .off-canvas a, .mobile-menu a, .navigation-wrap a';
+        function isLogin(a) {
+            try {
+                var p = new URL(a.getAttribute('href') || '', location.href);
+                if (p.origin !== location.origin) return false;
+                return /^\/login-2\/?$/.test(p.pathname) ||
+                       (/^\/wp-login\.php$/.test(p.pathname) && !p.search);
+            } catch (e) { return false; }
+        }
+        function setText(a) {
+            var done = false;
+            var walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+            var nodes = [], n;
+            while ((n = walker.nextNode())) { if (n.nodeValue.trim() !== '') nodes.push(n); }
+            nodes.forEach(function (t) {
+                if (!done) { t.nodeValue = label; done = true; } else { t.nodeValue = ''; }
+            });
+            if (!done) a.textContent = label;
+        }
+        document.querySelectorAll(scope).forEach(function (a) {
+            if (!isLogin(a)) return;
+            a.setAttribute('href', url);
+            a.setAttribute('title', label);
+            a.classList.add('mrup-logout');
+            setText(a);
+        });
+    })();
+    </script>
+    <?php
+}, 99);
