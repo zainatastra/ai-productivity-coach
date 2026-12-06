@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MIDRANGE UI Polish
  * Description: Visual refinements for the MIDRANGE site. Loads its CSS from a GitHub repository, so design changes go live by pushing to GitHub. CSS only, no content or data changes. Deactivate to return to the old look.
- * Version: 0.3.2
+ * Version: 0.3.3
  * Author: AI Publishing
  * Text Domain: midrange-ui-polish
  */
@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('MRUP_VERSION', '0.3.2');
+define('MRUP_VERSION', '0.3.3');
 define('MRUP_DIR', plugin_dir_path(__FILE__));
 define('MRUP_OPT', 'mrup_settings');     // repo, branch, path, token, minutes
 define('MRUP_CSS', 'mrup_remote_css');   // last good CSS from GitHub
@@ -282,6 +282,15 @@ add_action('wp_footer', function () {
         return;
     }
     $logout = add_query_arg('mrup_logout', '1', home_url('/'));
+    $user = wp_get_current_user();
+    $texts = [
+        'title'   => 'Abmelden?',
+        'text'    => 'Möchten Sie sich wirklich von MIDRANGE abmelden?',
+        'user'    => $user && $user->exists() ? 'Angemeldet als ' . $user->display_name : '',
+        'cancel'  => 'Abbrechen',
+        'confirm' => 'Ja, abmelden',
+        'busy'    => 'Wird abgemeldet …',
+    ];
     ?>
     <script id="mrup-logout">
     (function () {
@@ -312,7 +321,84 @@ add_action('wp_footer', function () {
             a.setAttribute('title', label);
             a.classList.add('mrup-logout');
             setText(a);
+            a.addEventListener('click', function (e) {
+                if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
+                e.preventDefault();
+                openModal(a);
+            });
         });
+
+        /* ---------- Confirmation modal (styles live in polish.css) ---------- */
+        var T = <?php echo wp_json_encode($texts); ?>;
+        var modal, cancelBtn, okBtn, lastFocus;
+
+        function build() {
+            modal = document.createElement('div');
+            modal.className = 'mrup-modal';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-labelledby', 'mrup-modal-title');
+            modal.innerHTML =
+                '<div class="mrup-modal__backdrop" data-close></div>' +
+                '<div class="mrup-modal__dialog">' +
+                  '<div class="mrup-modal__icon" aria-hidden="true">' +
+                    '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                    '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>' +
+                  '</div>' +
+                  '<h2 id="mrup-modal-title" class="mrup-modal__title"></h2>' +
+                  '<p class="mrup-modal__text"></p>' +
+                  '<p class="mrup-modal__user"></p>' +
+                  '<div class="mrup-modal__actions">' +
+                    '<button type="button" class="mrup-modal__btn mrup-modal__btn--ghost" data-close></button>' +
+                    '<a class="mrup-modal__btn mrup-modal__btn--primary"></a>' +
+                  '</div>' +
+                '</div>';
+            document.body.appendChild(modal);
+            modal.querySelector('.mrup-modal__title').textContent = T.title;
+            modal.querySelector('.mrup-modal__text').textContent = T.text;
+            var u = modal.querySelector('.mrup-modal__user');
+            if (T.user) { u.textContent = T.user; } else { u.style.display = 'none'; }
+            cancelBtn = modal.querySelector('.mrup-modal__btn--ghost');
+            okBtn = modal.querySelector('.mrup-modal__btn--primary');
+            cancelBtn.textContent = T.cancel;
+            okBtn.textContent = T.confirm;
+            modal.addEventListener('click', function (e) {
+                if (e.target.hasAttribute('data-close')) closeModal();
+            });
+            okBtn.addEventListener('click', function () {
+                okBtn.textContent = T.busy;
+                okBtn.classList.add('is-busy');
+            });
+        }
+
+        function onKey(e) {
+            if (e.key === 'Escape') { closeModal(); return; }
+            if (e.key === 'Tab') {
+                var first = cancelBtn, last = okBtn;
+                if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+                else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            }
+        }
+
+        function openModal(link) {
+            if (!modal) build();
+            okBtn.setAttribute('href', link.getAttribute('href'));
+            okBtn.textContent = T.confirm;
+            okBtn.classList.remove('is-busy');
+            lastFocus = document.activeElement;
+            document.documentElement.classList.add('mrup-modal-open');
+            modal.classList.add('is-open');
+            document.addEventListener('keydown', onKey);
+            setTimeout(function () { cancelBtn.focus(); }, 30);
+        }
+
+        function closeModal() {
+            if (!modal) return;
+            modal.classList.remove('is-open');
+            document.documentElement.classList.remove('mrup-modal-open');
+            document.removeEventListener('keydown', onKey);
+            if (lastFocus && lastFocus.focus) lastFocus.focus();
+        }
     })();
     </script>
     <?php

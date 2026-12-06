@@ -357,3 +357,174 @@ body:has(.pmpro_login_wrap) .pmpro {
 .pmpro_login_wrap input[type="checkbox"] {
   border-radius: 6px !important;
 }
+
+/* -------------------------------------------------------------
+   4. Logout confirmation modal (markup comes from the plugin)
+   ------------------------------------------------------------- */
+
+html.mrup-modal-open { overflow: hidden; }
+
+.mrup-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity .22s ease, visibility 0s linear .22s;
+}
+
+.mrup-modal.is-open {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity .22s ease;
+}
+
+.mrup-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(26, 8, 14, .55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.mrup-modal .mrup-modal__dialog {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  padding: 44px 36px 34px;
+  overflow: hidden;
+  text-align: center;
+  background: #fff;
+  border-radius: 32px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .35), 0 0 0 1px rgba(0, 0, 0, .04);
+  transform: translateY(18px) scale(.96);
+  transition: transform .32s cubic-bezier(.2, .9, .3, 1.15);
+}
+
+.mrup-modal.is-open .mrup-modal__dialog { transform: none; }
+
+/* Brand accent line across the top */
+.mrup-modal__dialog::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 5px;
+  background: linear-gradient(90deg, #b4001d, #e0334d);
+}
+
+.mrup-modal__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 22px;
+  color: #b4001d;
+  background: #fdf2f4;
+  border-radius: 50%;
+  box-shadow: 0 0 0 10px rgba(180, 0, 29, .06);
+}
+
+.mrup-modal .mrup-modal__title {
+  margin: 0 0 10px;
+  padding: 0;
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.3px;
+  color: #1a1a1a;
+}
+
+.mrup-modal .mrup-modal__text {
+  margin: 0 0 16px;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: #555;
+}
+
+.mrup-modal .mrup-modal__user {
+  display: inline-block;
+  margin: 0 0 26px;
+  padding: 6px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #444;
+  background: #f4f4f4;
+  border-radius: 999px;
+}
+
+.mrup-modal__actions {
+  display: flex;
+  gap: 12px;
+}
+
+.mrup-modal .mrup-modal__btn {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 52px;
+  margin: 0;
+  padding: 0 22px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .2px;
+  text-decoration: none !important;
+  text-transform: none;
+  cursor: pointer;
+  border-radius: 999px !important;
+  transition: background .18s ease, transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.mrup-modal .mrup-modal__btn--ghost {
+  color: #444 !important;
+  background: #fff !important;
+  border: 1px solid #d8d8d8 !important;
+}
+
+.mrup-modal .mrup-modal__btn--ghost:hover {
+  background: #f9f9f9 !important;
+  border-color: #bdbdbd !important;
+}
+
+.mrup-modal .mrup-modal__btn--primary {
+  color: #fff !important;
+  background: #b4001d !important;
+  border: 1px solid #b4001d !important;
+  box-shadow: 0 8px 20px rgba(180, 0, 29, .28);
+}
+
+.mrup-modal .mrup-modal__btn--primary:hover {
+  background: #8f0000 !important;
+  border-color: #8f0000 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px rgba(180, 0, 29, .34);
+}
+
+.mrup-modal .mrup-modal__btn--primary.is-busy {
+  opacity: .75;
+  pointer-events: none;
+}
+
+.mrup-modal .mrup-modal__btn:focus-visible {
+  outline: 3px solid rgba(180, 0, 29, .35);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .mrup-modal .mrup-modal__dialog { padding: 36px 22px 26px; border-radius: 26px; }
+  .mrup-modal__actions { flex-direction: column-reverse; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mrup-modal,
+  .mrup-modal .mrup-modal__dialog { transition: none; }
+}
