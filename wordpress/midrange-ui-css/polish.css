@@ -528,3 +528,122 @@ html.mrup-modal-open { overflow: hidden; }
   .mrup-modal,
   .mrup-modal .mrup-modal__dialog { transition: none; }
 }
+
+/* -------------------------------------------------------------
+   5. Provider profile page (/anbieter/...)
+   Scoped to body.single-anbieter. The banner gets .mrup-hero from the plugin.
+   ------------------------------------------------------------- */
+
+/* Breadcrumb */
+body.single-anbieter .breadcrumbs,
+body.single-anbieter .breadcrumbs a {
+  font-size: 13px;
+  letter-spacing: .1px;
+}
+
+/* ---- Banner image: big rounded "pill" card ---- */
+body.single-anbieter .mrup-hero-wrap {
+  overflow: hidden;
+  border-radius: 40px;
+  box-shadow: 0 24px 60px rgba(26, 8, 14, .18), 0 0 0 1px rgba(0, 0, 0, .04);
+  line-height: 0;
+  transform: translateZ(0); /* keeps the rounded corners while the image zooms */
+}
+
+body.single-anbieter img.mrup-hero {
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: 520px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 40px !important;
+  transition: transform .8s cubic-bezier(.2, .7, .2, 1);
+}
+
+body.single-anbieter .mrup-hero-wrap:hover img.mrup-hero {
+  transform: scale(1.025);
+}
+
+/* ---- Headings and text ---- */
+body.single-anbieter .elementor-widget-heading .elementor-heading-title {
+  font-weight: 800;
+  letter-spacing: -.5px;
+  line-height: 1.15;
+}
+
+body.single-anbieter #anbieter-about p,
+body.single-anbieter #anbieter-about li {
+  font-size: 17px;
+  line-height: 1.8;
+  color: #333;
+  max-width: 78ch;
+}
+
+/* ---- Buttons ("Zur Webseite" etc.): pill ---- */
+body.single-anbieter .elementor-button {
+  border-radius: 999px !important;
+  padding: 14px 30px !important;
+  font-weight: 700;
+  letter-spacing: .3px;
+  box-shadow: 0 8px 20px rgba(180, 0, 29, .25);
+  transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+
+body.single-anbieter .elementor-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(180, 0, 29, .32);
+}
+
+/* ---- Tabs: pills ---- */
+body.single-anbieter .anbieter-tab {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 24px !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: .7px !important;
+  text-transform: uppercase;
+  color: #555 !important;
+  background: #f4f4f4 !important;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+
+body.single-anbieter .anbieter-tab:hover {
+  color: #b4001d !important;
+  background: #fdf2f4 !important;
+  transform: translateY(-1px);
+}
+
+body.single-anbieter .anbieter-tab.is-active {
+  color: #fff !important;
+  background: #b4001d !important;
+  box-shadow: 0 8px 18px rgba(180, 0, 29, .28);
+}
+
+body.single-anbieter .anbieter-tab.is-disabled {
+  color: #b5b5b5 !important;
+  background: #f8f8f8 !important;
+  opacity: .7;
+  transform: none;
+  box-shadow: none;
+}
+
+/* ---- Sections that have no content stay hidden-friendly ---- */
+body.single-anbieter [data-empty="true"] {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* ---- Phones ---- */
+@media (max-width: 768px) {
+  body.single-anbieter .mrup-hero-wrap,
+  body.single-anbieter img.mrup-hero { border-radius: 24px !important; }
+  body.single-anbieter img.mrup-hero { max-height: 260px; }
+  body.single-anbieter .anbieter-tab { padding: 10px 16px !important; font-size: 11px !important; }
+}

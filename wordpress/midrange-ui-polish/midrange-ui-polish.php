@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MIDRANGE UI Polish
  * Description: Visual refinements for the MIDRANGE site. Loads its CSS from a GitHub repository, so design changes go live by pushing to GitHub. CSS only, no content or data changes. Deactivate to return to the old look.
- * Version: 0.3.4
+ * Version: 0.3.5
  * Author: AI Publishing
  * Text Domain: midrange-ui-polish
  */
@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('MRUP_VERSION', '0.3.4');
+define('MRUP_VERSION', '0.3.5');
 define('MRUP_DIR', plugin_dir_path(__FILE__));
 define('MRUP_OPT', 'mrup_settings');     // repo, branch, path, token, minutes
 define('MRUP_CSS', 'mrup_remote_css');   // last good CSS from GitHub
@@ -456,3 +456,37 @@ add_filter('login_redirect', function ($redirect_to, $requested, $user) {
 
     return home_url('/anbieter-dashboard/');
 }, 9999, 3);
+
+/* ------------------------------------------------------------------
+   Provider profile pages (/anbieter/...): tag the banner image.
+   The page is built with Elementor, so the banner has no stable class.
+   This finds the largest image in the page body (outside header, footer
+   and menus) and gives it the class "mrup-hero", which polish.css styles.
+   ------------------------------------------------------------------ */
+
+add_action('wp_footer', function () {
+    if (!is_singular('anbieter')) {
+        return;
+    }
+    ?>
+    <script id="mrup-hero">
+    (function () {
+        function tag() {
+            var root = document.querySelector('.main-wrap') || document.body;
+            var best = null, bestW = 0;
+            root.querySelectorAll('img').forEach(function (img) {
+                if (img.closest('header, .smart-head, .smart-head-mobile, footer, .site-footer, .off-canvas, #wpadminbar, .mrup-modal')) return;
+                var w = img.getBoundingClientRect().width;
+                if (w > bestW) { bestW = w; best = img; }
+            });
+            if (!best || bestW < 600) return;
+            best.classList.add('mrup-hero');
+            var wrap = best.closest('.elementor-widget-image, .elementor-widget-container, figure') || best.parentElement;
+            if (wrap) wrap.classList.add('mrup-hero-wrap');
+        }
+        if (document.readyState === 'complete') { tag(); }
+        else { window.addEventListener('load', tag); }
+    })();
+    </script>
+    <?php
+}, 98);
