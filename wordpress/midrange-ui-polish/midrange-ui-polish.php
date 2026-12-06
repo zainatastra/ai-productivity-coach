@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MIDRANGE UI Polish
  * Description: Visual refinements for the MIDRANGE site. Loads its CSS from a GitHub repository, so design changes go live by pushing to GitHub. CSS only, no content or data changes. Deactivate to return to the old look.
- * Version: 0.3.5
+ * Version: 0.4.0
  * Author: AI Publishing
  * Text Domain: midrange-ui-polish
  */
@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('MRUP_VERSION', '0.3.5');
+define('MRUP_VERSION', '0.4.0');
 define('MRUP_DIR', plugin_dir_path(__FILE__));
 define('MRUP_OPT', 'mrup_settings');     // repo, branch, path, token, minutes
 define('MRUP_CSS', 'mrup_remote_css');   // last good CSS from GitHub
@@ -458,34 +458,169 @@ add_filter('login_redirect', function ($redirect_to, $requested, $user) {
 }, 9999, 3);
 
 /* ------------------------------------------------------------------
-   Provider profile pages (/anbieter/...): tag the banner image.
-   The page is built with Elementor, so the banner has no stable class.
-   This finds the largest image in the page body (outside header, footer
-   and menus) and gives it the class "mrup-hero", which polish.css styles.
+   Provider profile pages (/anbieter/...)
+   The page is an Elementor template. This adds what the template does not
+   have, taken from the provider's own fields: info chips under the name
+   (categories, address, phone, e-mail), item counts on the tabs, and the
+   title plus side boxes on the "Über uns" tab. All styling is in polish.css.
    ------------------------------------------------------------------ */
 
 add_action('wp_footer', function () {
     if (!is_singular('anbieter')) {
         return;
     }
-    ?>
-    <script id="mrup-hero">
-    (function () {
-        function tag() {
-            var root = document.querySelector('.main-wrap') || document.body;
-            var best = null, bestW = 0;
-            root.querySelectorAll('img').forEach(function (img) {
-                if (img.closest('header, .smart-head, .smart-head-mobile, footer, .site-footer, .off-canvas, #wpadminbar, .mrup-modal')) return;
-                var w = img.getBoundingClientRect().width;
-                if (w > bestW) { bestW = w; best = img; }
-            });
-            if (!best || bestW < 600) return;
-            best.classList.add('mrup-hero');
-            var wrap = best.closest('.elementor-widget-image, .elementor-widget-container, figure') || best.parentElement;
-            if (wrap) wrap.classList.add('mrup-hero-wrap');
+    $id = (int) get_queried_object_id();
+    if (!$id) {
+        return;
+    }
+
+    $field = function ($key) use ($id) {
+        $v = function_exists('get_field') ? get_field($key, $id) : get_post_meta($id, $key, true);
+        if (is_array($v)) {
+            $v = isset($v['url']) ? $v['url'] : '';
         }
-        if (document.readyState === 'complete') { tag(); }
-        else { window.addEventListener('load', tag); }
+        return trim((string) $v);
+    };
+
+    $name    = get_the_title($id);
+    $address = preg_replace('/\s*[\r\n]+\s*/', ', ', trim(wp_strip_all_tags($field('anbieter_anschrift'))));
+    $phone   = $field('anbieter_telefon');
+    $email   = $field('anbieter-email');
+    $web     = $field('anbieter_webseite');
+
+    // Info chips
+    $chips = [];
+    $terms = get_the_terms($id, 'anbieter_kategorie');
+    if ($terms && !is_wp_error($terms)) {
+        foreach ($terms as $t) {
+            $chips[] = ['type' => 'tag', 'label' => $t->name, 'href' => ''];
+        }
+    }
+    if ($address !== '') {
+        $chips[] = ['type' => 'pin', 'label' => $address, 'href' => ''];
+    }
+    if ($phone !== '') {
+        $chips[] = ['type' => 'phone', 'label' => $phone, 'href' => 'tel:' . preg_replace('/[^0-9+]/', '', $phone)];
+    }
+    if ($email !== '') {
+        $chips[] = ['type' => 'mail', 'label' => $email, 'href' => 'mailto:' . $email];
+    }
+
+    // Tab counts, in the order of the tab buttons:
+    // Über Uns, Beiträge, Whitepaper, Produkte, Ansprechpartner, Kalender, Webinar, Events
+    $count = function ($post_type, $value, $like = false) {
+        $q = new WP_Query([
+            'post_type'      => $post_type,
+            'post_status'    => 'publish',
+            'posts_per_page' => 1,
+            'fields'         => 'ids',
+            'meta_key'       => 'anbieter',
+            'meta_value'     => $value,
+            'meta_compare'   => $like ? 'LIKE' : '=',
+        ]);
+        return (int) $q->found_posts;
+    };
+    $has = function ($tab) use ($id) {
+        return function_exists('anbieter_tab_has_content') && anbieter_tab_has_content($id, $tab) ? 1 : 0;
+    };
+    $counts = [
+        null,
+        $count('post', '"' . $id . '"', true),
+        $count('whitepaper', $id),
+        $count('produkt', $id),
+        $has('ansprechpartner'),
+        $has('kalender'),
+        $count('webinar', $id),
+        $count('event', $id),
+    ];
+
+    // Side boxes on the "Über uns" tab
+    $aside = [];
+    if ($address !== '') {
+        $aside[] = ['title' => 'Hauptsitz', 'lines' => [['label' => $address, 'href' => '']]];
+    }
+    $contact = [];
+    if ($phone !== '') {
+        $contact[] = ['label' => $phone, 'href' => 'tel:' . preg_replace('/[^0-9+]/', '', $phone)];
+    }
+    if ($email !== '') {
+        $contact[] = ['label' => $email, 'href' => 'mailto:' . $email];
+    }
+    if ($web !== '') {
+        $host = wp_parse_url($web, PHP_URL_HOST);
+        $contact[] = ['label' => $host ? preg_replace('/^www\./', '', $host) : $web, 'href' => esc_url_raw($web)];
+    }
+    if ($contact) {
+        $aside[] = ['title' => 'Kontakt', 'lines' => $contact];
+    }
+
+    $data = [
+        'chips'      => $chips,
+        'counts'     => $counts,
+        'aside'      => $aside,
+        'aboutTitle' => 'Über ' . $name,
+    ];
+    ?>
+    <script id="mrup-profile">
+    (function () {
+        if (document.querySelector('.mrup-chips')) return;
+        var D = <?php echo wp_json_encode($data); ?>;
+        var ICON = {
+            tag:   '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>',
+            pin:   '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+            phone: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8.1 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>',
+            mail:  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>'
+        };
+        function el(tag, cls, text) {
+            var e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text !== undefined) e.textContent = text;
+            return e;
+        }
+
+        // 1. Info chips under the name
+        var head = document.querySelector('.elementor-element-87fb745 > .elementor-container');
+        if (head && D.chips.length) {
+            var wrap = el('div', 'mrup-chips');
+            D.chips.forEach(function (c) {
+                var n = c.href ? el('a', 'mrup-chip') : el('span', 'mrup-chip');
+                if (c.href) n.setAttribute('href', c.href);
+                var ic = el('span', 'mrup-chip__icon');
+                ic.innerHTML = ICON[c.type] || '';
+                n.appendChild(ic);
+                n.appendChild(el('span', 'mrup-chip__label', c.label));
+                wrap.appendChild(n);
+            });
+            head.appendChild(wrap);
+        }
+
+        // 2. Counts on the tabs
+        var tabs = document.querySelectorAll('.anbieter-tabs-nav .anbieter-tab');
+        D.counts.forEach(function (n, i) {
+            if (n === null || !tabs[i]) return;
+            tabs[i].appendChild(el('span', 'mrup-count', String(n)));
+        });
+
+        // 3. "Über uns": title and side boxes
+        var about = document.querySelector('#anbieter-about .elementor-widget-wrap');
+        if (about) {
+            about.insertBefore(el('h2', 'mrup-about-title', D.aboutTitle), about.firstChild);
+            if (D.aside.length) {
+                var aside = el('aside', 'mrup-aside');
+                D.aside.forEach(function (b) {
+                    var box = el('div', 'mrup-box');
+                    box.appendChild(el('h4', 'mrup-box__title', b.title));
+                    b.lines.forEach(function (l) {
+                        var n = l.href ? el('a', 'mrup-box__line', l.label) : el('span', 'mrup-box__line', l.label);
+                        if (l.href) n.setAttribute('href', l.href);
+                        box.appendChild(n);
+                    });
+                    aside.appendChild(box);
+                });
+                about.appendChild(aside);
+                about.classList.add('has-aside');
+            }
+        }
     })();
     </script>
     <?php

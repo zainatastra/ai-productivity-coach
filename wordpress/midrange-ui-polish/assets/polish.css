@@ -531,119 +531,415 @@ html.mrup-modal-open { overflow: hidden; }
 
 /* -------------------------------------------------------------
    5. Provider profile page (/anbieter/...)
-   Scoped to body.single-anbieter. The banner gets .mrup-hero from the plugin.
+   Same look as the EY ERIC profile: rounded banner card, logo card on
+   the banner edge, name + tagline + website button, info chips,
+   pill tabs with counts, rounded "Über uns" card with side boxes.
+
+   The page is Elementor template 64623. The selectors below use the
+   ids of its elements (elementor-element-XXXX):
+     ee3b268  banner section        87fb745  name / logo section
+     4f60b26  name column           4bd8336  logo column
+     c1424a0  name (h1)             346fef2  tagline
+     e8ac2ba  website button        4554a9c  logo image
+     bd7f79e  contact icon list     8ae9bfa  divider section
+     21a0bc3  tabs section          .anbieter-tab-section  tab panels
+   If the template is rebuilt in Elementor these ids change, and the
+   rules must be updated.
    ------------------------------------------------------------- */
 
-/* Breadcrumb */
 body.single-anbieter .breadcrumbs,
-body.single-anbieter .breadcrumbs a {
-  font-size: 13px;
-  letter-spacing: .1px;
-}
+body.single-anbieter .breadcrumbs a { font-size: 13px; }
 
-/* ---- Banner image: big rounded "pill" card ---- */
-body.single-anbieter .mrup-hero-wrap {
+/* ---------- Banner ---------- */
+body.single-anbieter .elementor-element.elementor-element-ee3b268 {
+  position: relative;
+  width: calc(100% - 48px) !important;
+  max-width: 1180px !important;
+  margin: 28px auto 0 !important;
+  padding: 0 !important;
   overflow: hidden;
-  border-radius: 40px;
-  box-shadow: 0 24px 60px rgba(26, 8, 14, .18), 0 0 0 1px rgba(0, 0, 0, .04);
-  line-height: 0;
-  transform: translateZ(0); /* keeps the rounded corners while the image zooms */
+  border-radius: 36px 36px 0 0;
 }
 
-body.single-anbieter img.mrup-hero {
+body.single-anbieter .elementor-element-ee3b268 .elementor-container,
+body.single-anbieter .elementor-element-ee3b268 .elementor-column,
+body.single-anbieter .elementor-element-ee3b268 .elementor-widget-wrap,
+body.single-anbieter .elementor-element-ee3b268 .elementor-widget,
+body.single-anbieter .elementor-element-ee3b268 .elementor-widget-container {
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+body.single-anbieter .elementor-element-ee3b268 img {
   display: block;
   width: 100% !important;
   max-width: 100% !important;
-  height: auto !important;
-  max-height: 520px;
+  height: 300px !important;
   object-fit: cover;
   object-position: center;
-  border-radius: 40px !important;
-  transition: transform .8s cubic-bezier(.2, .7, .2, 1);
+  transition: transform .9s cubic-bezier(.2, .7, .2, 1);
 }
 
-body.single-anbieter .mrup-hero-wrap:hover img.mrup-hero {
-  transform: scale(1.025);
+body.single-anbieter .elementor-element-ee3b268:hover img { transform: scale(1.03); }
+
+/* ---------- Name / logo card ---------- */
+body.single-anbieter .elementor-element.elementor-element-87fb745 {
+  position: relative;
+  width: calc(100% - 48px) !important;
+  max-width: 1180px !important;
+  margin: 0 auto 28px !important;
+  padding: 0 36px 30px !important;
+  background: #fff;
+  border: 1px solid #ececec;
+  border-top: 0;
+  border-radius: 0 0 36px 36px;
+  box-shadow: 0 18px 50px rgba(26, 8, 14, .08);
 }
 
-/* ---- Headings and text ---- */
-body.single-anbieter .elementor-widget-heading .elementor-heading-title {
+/* Elementor makes these "position: relative": remove that so the logo is
+   placed against the card itself */
+body.single-anbieter .elementor-element-87fb745 > .elementor-container {
+  position: static !important;
+  display: flex;
+  flex-wrap: wrap;
+  max-width: none !important;
+  padding: 0 !important;
+}
+
+body.single-anbieter .elementor-element-87fb745 .elementor-column,
+body.single-anbieter .elementor-element-87fb745 .elementor-widget-wrap {
+  position: static !important;
+  padding: 0 !important;
+}
+
+/* Name column: name + tagline on the left, button on the right */
+body.single-anbieter .elementor-element-87fb745 .elementor-element-4f60b26 {
+  width: 100% !important;
+}
+
+body.single-anbieter .elementor-element-87fb745 .elementor-element-4f60b26 > .elementor-widget-wrap {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 24px;
+  align-items: center;
+  align-content: center;
+  min-height: 96px;
+  padding: 26px 0 0 148px !important;
+}
+
+body.single-anbieter .elementor-element-87fb745 .elementor-element-c1424a0 { grid-column: 1; grid-row: 1; margin: 0 !important; }
+body.single-anbieter .elementor-element-87fb745 .elementor-element-346fef2 { grid-column: 1; grid-row: 2; margin: 4px 0 0 !important; }
+body.single-anbieter .elementor-element-87fb745 .elementor-element-e8ac2ba { grid-column: 2; grid-row: 1 / span 2; margin: 0 !important; width: auto !important; }
+
+body.single-anbieter .elementor-element-87fb745 .elementor-element-c1424a0 .elementor-heading-title {
+  margin: 0;
+  font-size: clamp(1.7rem, 3.2vw, 2.4rem);
   font-weight: 800;
-  letter-spacing: -.5px;
-  line-height: 1.15;
+  line-height: 1.12;
+  letter-spacing: -.8px;
+  color: #1a1a1a;
 }
 
-body.single-anbieter #anbieter-about p,
-body.single-anbieter #anbieter-about li {
-  font-size: 17px;
-  line-height: 1.8;
-  color: #333;
-  max-width: 78ch;
+body.single-anbieter .elementor-element-87fb745 .elementor-element-346fef2,
+body.single-anbieter .elementor-element-87fb745 .elementor-element-346fef2 * {
+  font-size: 16px;
+  line-height: 1.5;
+  color: #777;
 }
 
-/* ---- Buttons ("Zur Webseite" etc.): pill ---- */
-body.single-anbieter .elementor-button {
-  border-radius: 999px !important;
-  padding: 14px 30px !important;
+/* Website button: red pill with an arrow */
+body.single-anbieter .elementor-element-87fb745 .elementor-element-e8ac2ba .elementor-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 28px !important;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: .3px;
-  box-shadow: 0 8px 20px rgba(180, 0, 29, .25);
+  letter-spacing: .2px;
+  color: #fff !important;
+  background: #b4001d !important;
+  border-radius: 999px !important;
+  box-shadow: 0 8px 20px rgba(180, 0, 29, .28);
   transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
 }
 
-body.single-anbieter .elementor-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 26px rgba(180, 0, 29, .32);
+body.single-anbieter .elementor-element-87fb745 .elementor-element-e8ac2ba .elementor-button::after {
+  content: "\2197";
+  font-size: 15px;
+  line-height: 1;
 }
 
-/* ---- Tabs: pills ---- */
-body.single-anbieter .anbieter-tab {
+body.single-anbieter .elementor-element-87fb745 .elementor-element-e8ac2ba .elementor-button:hover {
+  background: #8f0000 !important;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(180, 0, 29, .34);
+}
+
+/* Logo column takes no room: the logo sits on the banner edge */
+body.single-anbieter .elementor-element-87fb745 .elementor-element-4bd8336 {
+  width: 0 !important;
+  flex: 0 0 0 !important;
+  min-height: 0 !important;
+  overflow: visible;
+}
+
+body.single-anbieter .elementor-element-87fb745 .elementor-element-4554a9c {
+  position: absolute !important;
+  left: 36px;
+  top: -46px;
+  z-index: 3;
+  width: 124px !important;
+  height: 124px;
+  margin: 0 !important;
+  padding: 12px;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid #ececec;
+  border-radius: 32px;
+  box-shadow: 0 12px 30px rgba(26, 8, 14, .16);
+}
+
+body.single-anbieter .elementor-element-87fb745 .elementor-element-4554a9c .elementor-widget-container {
+  width: 100%;
+  height: 100%;
+}
+
+body.single-anbieter .elementor-element-87fb745 .elementor-element-4554a9c img {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain;
+  border-radius: 20px;
+}
+
+/* Contact icon list and its line are replaced by the chips below */
+body.single-anbieter .elementor-element-87fb745 .elementor-element-bd7f79e,
+body.single-anbieter .elementor-element-87fb745 .elementor-element-0162152,
+body.single-anbieter .elementor-element.elementor-element-8ae9bfa { display: none !important; }
+
+/* ---------- Info chips (added by the plugin) ---------- */
+.mrup-chips {
+  order: 9;
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.mrup-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 0 16px 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #444 !important;
+  text-decoration: none !important;
+  background: #fff;
+  border: 1px solid #e6e6e6;
+  border-radius: 999px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+  transition: border-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+
+.mrup-chip__icon { display: inline-flex; color: #b4001d; }
+a.mrup-chip:hover { color: #b4001d !important; border-color: #b4001d; box-shadow: 0 4px 12px rgba(180, 0, 29, .15); }
+
+/* ---------- Tabs ---------- */
+body.single-anbieter .elementor-element.elementor-element-21a0bc3 {
+  width: calc(100% - 48px) !important;
+  max-width: 1180px !important;
+  margin: 0 auto 22px !important;
+  padding: 0 !important;
+}
+
+body.single-anbieter .elementor-element-21a0bc3 .elementor-container,
+body.single-anbieter .elementor-element-21a0bc3 .elementor-column,
+body.single-anbieter .elementor-element-21a0bc3 .elementor-widget-wrap {
+  max-width: none !important;
+  padding: 0 !important;
+}
+
+.anbieter-tabs-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+html body .anbieter-tab {
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
-  padding: 12px 24px !important;
-  border: 1px solid transparent !important;
-  border-radius: 999px !important;
-  font-size: 12px !important;
+  height: 46px;
+  margin: 0 !important;
+  padding: 0 22px !important;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 13px !important;
   font-weight: 700 !important;
-  letter-spacing: .7px !important;
-  text-transform: uppercase;
-  color: #555 !important;
-  background: #f4f4f4 !important;
+  letter-spacing: .2px !important;
+  text-transform: none !important;
+  color: #444 !important;
+  background: #fff !important;
+  border: 1px solid #e6e6e6 !important;
+  border-radius: 999px !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
   cursor: pointer;
-  transition: background .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
+  transition: background .18s ease, color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
 }
 
-body.single-anbieter .anbieter-tab:hover {
+html body .anbieter-tab:hover {
   color: #b4001d !important;
-  background: #fdf2f4 !important;
+  border-color: #b4001d !important;
   transform: translateY(-1px);
 }
 
-body.single-anbieter .anbieter-tab.is-active {
+html body .anbieter-tab.is-active {
   color: #fff !important;
   background: #b4001d !important;
+  border-color: #b4001d !important;
   box-shadow: 0 8px 18px rgba(180, 0, 29, .28);
 }
 
-body.single-anbieter .anbieter-tab.is-disabled {
-  color: #b5b5b5 !important;
-  background: #f8f8f8 !important;
-  opacity: .7;
-  transform: none;
+html body .anbieter-tab.is-disabled {
+  color: #b0b0b0 !important;
+  background: #fafafa !important;
+  border-color: #eee !important;
   box-shadow: none;
+  transform: none;
+  opacity: 1;
 }
 
-/* ---- Sections that have no content stay hidden-friendly ---- */
-body.single-anbieter [data-empty="true"] {
-  margin-top: 0;
-  margin-bottom: 0;
+.mrup-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  margin-left: 10px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #666;
+  background: #f1f1f1;
+  border-radius: 999px;
 }
 
-/* ---- Phones ---- */
-@media (max-width: 768px) {
-  body.single-anbieter .mrup-hero-wrap,
-  body.single-anbieter img.mrup-hero { border-radius: 24px !important; }
-  body.single-anbieter img.mrup-hero { max-height: 260px; }
-  body.single-anbieter .anbieter-tab { padding: 10px 16px !important; font-size: 11px !important; }
+html body .anbieter-tab.is-active .mrup-count { color: #fff; background: rgba(255, 255, 255, .25); }
+html body .anbieter-tab.is-disabled .mrup-count { color: #b8b8b8; background: #f3f3f3; }
+
+/* ---------- Tab panels: rounded cards ---------- */
+body.single-anbieter .elementor-section.anbieter-tab-section {
+  width: calc(100% - 48px) !important;
+  max-width: 1180px !important;
+  margin: 0 auto 48px !important;
+  padding: 34px 36px !important;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid #ececec;
+  border-radius: 36px;
+  box-shadow: 0 18px 50px rgba(26, 8, 14, .06);
+}
+
+body.single-anbieter .anbieter-tab-section > .elementor-container,
+body.single-anbieter .anbieter-tab-section .elementor-column,
+body.single-anbieter .anbieter-tab-section > .elementor-container > .elementor-column > .elementor-widget-wrap {
+  max-width: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* "Über uns": title on top, text left, boxes right */
+#anbieter-about .elementor-widget-wrap.has-aside {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  column-gap: 40px;
+  align-items: start;
+}
+
+.mrup-about-title {
+  grid-column: 1 / -1;
+  margin: 0 0 18px;
+  padding: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -.4px;
+  color: #1a1a1a;
+}
+
+#anbieter-about .elementor-widget-text-editor { grid-column: 1; }
+
+#anbieter-about .elementor-widget-text-editor p,
+#anbieter-about .elementor-widget-text-editor li {
+  font-size: 16px;
+  line-height: 1.8;
+  color: #444;
+}
+
+.mrup-aside { grid-column: 2; grid-row: 2 / span 5; display: flex; flex-direction: column; gap: 14px; }
+
+.mrup-box {
+  padding: 16px 20px 18px;
+  background: #fff;
+  border: 1px solid #ececec;
+  border-radius: 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+}
+
+.mrup-box__title {
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .9px;
+  text-transform: uppercase;
+  color: #8a8a8a;
+}
+
+.mrup-box__line {
+  display: block;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #222 !important;
+  text-decoration: none !important;
+  word-break: break-word;
+}
+
+a.mrup-box__line:hover { color: #b4001d !important; }
+
+/* ---------- Tablet and phone ---------- */
+@media (max-width: 860px) {
+  #anbieter-about .elementor-widget-wrap.has-aside { grid-template-columns: minmax(0, 1fr); }
+  .mrup-aside { grid-column: 1; grid-row: auto; margin-top: 20px; }
+}
+
+@media (max-width: 640px) {
+  body.single-anbieter .elementor-element.elementor-element-ee3b268,
+  body.single-anbieter .elementor-element.elementor-element-87fb745,
+  body.single-anbieter .elementor-element.elementor-element-21a0bc3,
+  body.single-anbieter .elementor-section.anbieter-tab-section { width: calc(100% - 24px) !important; }
+
+  body.single-anbieter .elementor-element.elementor-element-ee3b268 { margin-top: 14px !important; border-radius: 26px 26px 0 0; }
+  body.single-anbieter .elementor-element-ee3b268 img { height: 190px !important; }
+
+  body.single-anbieter .elementor-element.elementor-element-87fb745 { padding: 0 20px 24px !important; border-radius: 0 0 26px 26px; }
+  body.single-anbieter .elementor-element-87fb745 .elementor-element-4554a9c { left: 20px; top: -40px; width: 92px !important; height: 92px; border-radius: 24px; padding: 9px; }
+
+  body.single-anbieter .elementor-element-87fb745 .elementor-element-4f60b26 > .elementor-widget-wrap {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 64px 0 0 !important;
+  }
+  body.single-anbieter .elementor-element-87fb745 .elementor-element-e8ac2ba { grid-column: 1; grid-row: 3; margin-top: 16px !important; }
+  body.single-anbieter .elementor-element-87fb745 .elementor-element-e8ac2ba .elementor-button { width: 100%; justify-content: center; }
+
+  html body .anbieter-tab { height: 40px; padding: 0 16px !important; font-size: 12px !important; }
+  body.single-anbieter .elementor-section.anbieter-tab-section { padding: 24px 20px !important; border-radius: 26px; }
 }
