@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import ProviderEmbedBridge from "@/components/ProviderEmbedBridge";
 import { API_BASE_URL } from "@/services/api";
+import { trackView } from "@/services/trackView";
 import { useLanguage } from "@/services/LanguageContext";
 
 type WhitepaperPayload = {
@@ -189,6 +190,7 @@ export default function PublicWhitepaperPage() {
         }
 
         setPayload(result);
+        trackView(slug, "whitepaper", result?.whitepaper?.id);
 
         const canonicalSlug =
           typeof result?.canonicalWhitepaperSlug === "string"

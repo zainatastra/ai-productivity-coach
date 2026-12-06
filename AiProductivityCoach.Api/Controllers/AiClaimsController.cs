@@ -43,8 +43,9 @@ namespace AiProductivityCoach.Api.Controllers
         [HttpGet]
         public async Task<IActionResult> List([FromQuery] string? state)
         {
-            var wanted = state is ClaimStates.Approved or ClaimStates.Rejected ? state : ClaimStates.Pending;
-            return Ok(await _claims.ListAsync(wanted));
+            // "all" is the full history for the claims page; anything unknown means the open requests.
+            var wanted = state is ClaimStates.Approved or ClaimStates.Rejected or "all" ? state : ClaimStates.Pending;
+            return Ok(await _claims.ListAsync(wanted, wanted == "all" ? 500 : 100));
         }
 
         /// <summary>Does this email belong to a company (publisher) account that can take over a profile?</summary>

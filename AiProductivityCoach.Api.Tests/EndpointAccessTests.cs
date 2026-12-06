@@ -59,6 +59,9 @@ namespace AiProductivityCoach.Api.Tests
             "WhitepaperResponsesController.SubmitResponse", "WhitepaperResponsesController.Download",
             "WebinarResponsesController.SubmitResponse",
 
+            // visit counter of the public pages (rate limited per address, accepts only a published company's own pieces, answers 204)
+            "ProviderTrackingController.Track",
+
             // secret-link preview of a profile (the link itself is the secret; rate limited)
             "AiProfilePreviewController.Get",
 

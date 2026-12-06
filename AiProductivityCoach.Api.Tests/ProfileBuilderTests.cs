@@ -63,12 +63,12 @@ namespace AiProductivityCoach.Api.Tests
         }
 
         [Fact]
-        public void Specialties_and_categories_are_capped_like_topics_and_industries()
+        public void Specialties_are_capped_at_six_and_categories_at_ten()
         {
             var many = string.Join(",", Enumerable.Range(1, 30).Select(i => $"\"S{i}\""));
             var profile = ResearchJobHandler.ParseProfile(Json($@"""specialties"":[{many}],""categories"":[{many}]"), Excerpts, "m")!;
 
-            Assert.Equal(20, profile.Specialties.Count);
+            Assert.Equal(6, profile.Specialties.Count); // the prompt asks for 4-6 sharp ones
             Assert.Equal(10, profile.Categories.Count);
         }
     }

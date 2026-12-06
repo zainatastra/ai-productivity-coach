@@ -150,7 +150,8 @@ namespace AiProductivityCoach.Api.Controllers
 
             if (request?.SendEmail == true)
             {
-                emailed = await _mailer.SendInvitationAsync(email, FirestoreApi.GetString(data, "name"), link, FirestoreApi.GetString(data, "defaultLanguage", "de"), platform);
+                var documents = await InviteDocumentsAsync(providerId, platform!);
+                emailed = await _mailer.SendInvitationAsync(email, FirestoreApi.GetString(data, "name"), link, FirestoreApi.GetString(data, "defaultLanguage", "de"), platform, documents);
 
                 if (emailed.Sent)
                     await _audit.LogAsync(actor, AuditActions.InvitationEmailSent, providerId, null, null,
@@ -159,6 +160,30 @@ namespace AiProductivityCoach.Api.Controllers
 
             // The link is only ever shown here: afterwards just its hash exists.
             return StatusCode(201, new { id, email, platform, acceptUrl = link, emailSent = emailed.Sent, emailError = emailed.Error });
+        }
+
+        /// <summary>Titles and links (not the texts) of what the company will find on this platform; at most 30, never fails the invite.</summary>
+        private async Task<IReadOnlyList<InviteDocument>> InviteDocumentsAsync(string providerId, string platform)
+        {
+            try
+            {
+                var snapshot = await _firestore.Collection(AiCollections.Content).WhereEqualTo("providerId", providerId).GetSnapshotAsync();
+                var pieces = PreviewPieces.Select(snapshot.Documents.Select(d => (d.Id, (IDictionary<string, object>)d.ToDictionary())), platform);
+
+                return pieces
+                    .Select(piece => new InviteDocument(
+                        FirestoreApi.GetString(piece.Data, "type"),
+                        FirestoreApi.GetString(piece.Data, "title"),
+                        $"{_mailer.ReviewLink}?content={Uri.EscapeDataString(piece.Id)}"))
+                    .Where(d => d.Title.Length > 0 && d.Type is "whitepaper" or "webinar" or "article")
+                    .Take(30)
+                    .ToList();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "[Invite] Could not list the content for the invitation email of {ProviderId}.", providerId);
+                return Array.Empty<InviteDocument>();
+            }
         }
 
         [HttpPost("providers/{providerId}/invitations/{invitationId}/revoke")]

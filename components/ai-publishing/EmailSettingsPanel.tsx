@@ -38,10 +38,10 @@ const errorOf = (res: { status: number; code?: string }, lang: Lang) => {
   return tr(res.code ? CONTENT_ERRORS[res.code] || ERRORS[res.code] || EXTRA_ERRORS[res.code] : undefined, lang, rt("c_err_generic", lang));
 };
 
-export default function EmailSettingsPanel({ lang, api }: { lang: Lang; api: Api }) {
+export default function EmailSettingsPanel({ lang, api, standalone = false }: { lang: Lang; api: Api; standalone?: boolean }) {
   const t = (key: RKey) => rt(key, lang);
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(standalone);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [kind, setKind] = useState("invitation");
   const [tplLang, setTplLang] = useState<"de" | "en">("de");
@@ -207,7 +207,7 @@ export default function EmailSettingsPanel({ lang, api }: { lang: Lang; api: Api
           <h3 className="aip-h3"><Mail size={16} /> <span>{t("es_title")}</span></h3>
           <p className="aip-help">{t("es_help")}</p>
         </div>
-        <button className="aip-btn ghost" onClick={() => setOpen((v) => !v)}><span>{open ? t("es_close") : t("es_open")}</span></button>
+        {!standalone && <button className="aip-btn ghost" onClick={() => setOpen((v) => !v)}><span>{open ? t("es_close") : t("es_open")}</span></button>}
       </div>
 
       {open && !settings && !error && <div className="aip-meta"><Loader2 size={13} className="aip-spin" /></div>}

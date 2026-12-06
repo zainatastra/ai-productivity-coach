@@ -58,6 +58,13 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
             var diagramQueue = new Queue<byte[]>(request.DiagramImages ?? Array.Empty<byte[]>());
             string accent = IsValidHexColor(request.AccentColor) ? request.AccentColor! : Colors.Blue.Medium;
 
+            // Sources are always the last section: figures quoted there are references, not findings.
+            var lastHeading = blocks.FindLastIndex(b => b.Tag == "h2");
+            var bodyBlocks = lastHeading > 0 ? blocks.Take(lastHeading).ToList() : blocks;
+            var facts = WhitepaperVisuals.ExtractFacts(
+                bodyBlocks.Where(b => b.Tag is "p" or "ul" or "ol" or "blockquote").Select(b => b.Html));
+            var roadmap = WhitepaperVisuals.RoadmapSteps(blocks.Where(b => b.Tag == "h2").Select(b => b.Html));
+
             var bytes = QuestPDF.Fluent.Document.Create(container =>
             {
                 // Cover page - its own design (colored band, large title), no running header/footer.
@@ -127,6 +134,12 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
                     {
                         column.Spacing(7);
 
+                        // Visuals built only from what the text says (see WhitepaperVisuals): roadmap, key figures, chart.
+                        var en = IsEnglish(request.BodyHtml);
+                        WhitepaperVisuals.RenderRoadmap(column, roadmap, accent, en ? "OVERVIEW" : "ÜBERBLICK");
+                        WhitepaperVisuals.RenderTiles(column, facts, accent, en ? "KEY FIGURES" : "KENNZAHLEN");
+                        WhitepaperVisuals.RenderBarChart(column, facts, accent, en ? "FIGURES IN COMPARISON" : "ZAHLEN IM VERGLEICH");
+
                         for (var i = 0; i < blocks.Count; i++)
                         {
                             RenderBlock(column, blocks[i], accent);
@@ -158,6 +171,15 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
         }
 
         private sealed record Block(string Tag, string Html);
+
+        // A rough language check on the body text, only to label the visuals in the same language as the text.
+        private static bool IsEnglish(string html)
+        {
+            var text = " " + WhitepaperVisuals.PlainText(html).ToLowerInvariant() + " ";
+            var english = new[] { " the ", " and ", " of ", " with ", " that ", " for " }.Sum(w => Regex.Matches(text, Regex.Escape(w)).Count);
+            var german = new[] { " der ", " die ", " und ", " das ", " mit ", " für " }.Sum(w => Regex.Matches(text, Regex.Escape(w)).Count);
+            return english > german;
+        }
 
         private static List<Block> ParseBlocks(string html) =>
             BlockPattern.Matches(html ?? string.Empty)

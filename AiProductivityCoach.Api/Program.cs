@@ -221,6 +221,10 @@ builder.Services.AddSingleton<AiProductivityCoach.Api.AiPublishing.Review.Resend
 builder.Services.AddSingleton<AiProductivityCoach.Api.AiPublishing.Booking.PricingStore>();
 builder.Services.AddSingleton<AiProductivityCoach.Api.AiPublishing.Booking.BookingStore>();
 builder.Services.AddSingleton<AiProductivityCoach.Api.AiPublishing.Claims.ClaimStore>();
+builder.Services.AddSingleton<AiProductivityCoach.Api.AiPublishing.Analytics.StatsStore>();
+builder.Services.AddSingleton<AiProductivityCoach.Api.AiPublishing.Analytics.PerformanceService>();
+builder.Services.AddSingleton<AiProductivityCoach.Api.AiPublishing.Analytics.ReportDelivery>();
+builder.Services.AddHostedService<AiProductivityCoach.Api.AiPublishing.Analytics.MonthlyReportWorker>();
 builder.Services.AddSingleton<AiProductivityCoach.Api.AiPublishing.Preview.MidrangePreviewService>();
 builder.Services.AddSingleton<ProfileMediaService>();
 builder.Services.AddSingleton<AiProductivityCoach.Api.AiPublishing.Profile.ProfilePreviewService>();

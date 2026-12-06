@@ -72,6 +72,7 @@ namespace AiProductivityCoach.Api.Controllers
         }
 
         public class LogoDto { public string? Url { get; set; } }
+        public class HeaderDto { public string? Prompt { get; set; } }
 
         private async Task<DocumentSnapshot?> GetProviderAsync(string providerId)
         {
@@ -239,14 +240,18 @@ namespace AiProductivityCoach.Api.Controllers
         // ───────────── header ─────────────
 
         [HttpPost("header/generate")]
-        public async Task<IActionResult> GenerateHeader(string providerId, CancellationToken ct)
+        public async Task<IActionResult> GenerateHeader(string providerId, [FromBody] HeaderDto? request, CancellationToken ct)
         {
             var actor = Actor;
             if (actor == null || !actor.IsAdmin) return Unauthorized();
 
+            var adminPrompt = request?.Prompt?.Trim() ?? string.Empty;
+            if (adminPrompt.Length > 0 && (adminPrompt.Length < 5 || adminPrompt.Length > ProfileHeaderPlanner.MaxAdminPromptLength))
+                return Error(400, "invalid_header_prompt", "Please describe the banner in 5 to 600 characters.");
+
             return await Guard(async () =>
             {
-                var result = await _media.GenerateHeaderAsync(providerId, null, ct);
+                var result = await _media.GenerateHeaderAsync(providerId, null, adminPrompt.Length > 0 ? adminPrompt : null, ct);
 
                 await _audit.LogAsync(actor, AuditActions.ProviderHeaderGenerated, providerId, null, null,
                     new Dictionary<string, object> { ["model"] = result.Model });

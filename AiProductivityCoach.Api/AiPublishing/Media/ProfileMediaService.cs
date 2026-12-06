@@ -1,5 +1,7 @@
 using Google.Cloud.Firestore;
 using AiProductivityCoach.Api.AiPublishing.Ai;
+using AiProductivityCoach.Api.AiPublishing.Content;
+using AiProductivityCoach.Api.AiPublishing.Profile;
 using AiProductivityCoach.Api.AiPublishing.Domain;
 using AiProductivityCoach.Api.AiPublishing.Security;
 using AiProductivityCoach.Api.AiPublishing.Services;
@@ -31,6 +33,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
         private readonly GeneratedMediaStorage _storage;
         private readonly IImageClient _images;
         private readonly IAiRunRecorder _runs;
+        private readonly OpenAiClient _openAi;
         private readonly ILogger<ProfileMediaService> _logger;
 
         public ProfileMediaService(
@@ -39,6 +42,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
             GeneratedMediaStorage storage,
             IImageClient images,
             IAiRunRecorder runs,
+            OpenAiClient openAi,
             ILogger<ProfileMediaService> logger)
         {
             _firestore = firestore;
@@ -46,6 +50,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
             _storage = storage;
             _images = images;
             _runs = runs;
+            _openAi = openAi;
             _logger = logger;
         }
 
@@ -144,6 +149,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
                 ["logoUpdatedAt"] = Timestamp.GetCurrentTimestamp()
             }, cancellationToken: ct);
 
+            await SyncCompanyMediaAsync(doc.ToDictionary(), "logoUrl", stored.Url, ct);
+
             if (!string.IsNullOrWhiteSpace(oldPath) && oldPath != stored.Pathname)
                 await _storage.DeleteAsync(oldPath, CancellationToken.None);
 
@@ -171,8 +178,38 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
                 ["logoUpdatedAt"] = Timestamp.GetCurrentTimestamp()
             }, cancellationToken: ct);
 
+            await SyncCompanyMediaAsync(doc.ToDictionary(), "logoUrl", string.Empty, ct);
+
             if (!string.IsNullOrWhiteSpace(path))
                 await _storage.DeleteAsync(path, ct);
+        }
+
+        /// <summary>
+        /// The public profile reads its logo and banner from the company record that "Send to platform" created,
+        /// not from the AI provider record. Without this, switching the logo (or banner) here changed only the
+        /// working copy and the company page kept showing the old picture. The change still goes live through the
+        /// normal approval, like every other profile edit.
+        /// </summary>
+        private async Task SyncCompanyMediaAsync(IDictionary<string, object> providerData, string field, string url, CancellationToken ct)
+        {
+            var companyId = FirestoreApi.GetString(providerData, "eyEricCompanyId");
+            if (companyId.Length == 0) return;
+
+            try
+            {
+                var company = _firestore.Collection("companies").Document(companyId);
+                if (!(await company.GetSnapshotAsync(ct)).Exists) return;
+
+                await company.UpdateAsync(new Dictionary<string, object>
+                {
+                    [field] = url,
+                    ["updatedAt"] = Timestamp.GetCurrentTimestamp()
+                }, cancellationToken: ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "[Profile] Could not copy {Field} to the company record {CompanyId}.", field, companyId);
+            }
         }
 
         private static string ReadLogoSource(DocumentSnapshot doc) =>
@@ -180,7 +217,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
 
         // ───────────── header / banner ─────────────
 
-        public async Task<HeaderResult> GenerateHeaderAsync(string providerId, string? jobId, CancellationToken ct)
+        public async Task<HeaderResult> GenerateHeaderAsync(string providerId, string? jobId, string? adminPrompt, CancellationToken ct)
         {
             if (!HeaderGenerationConfigured)
                 throw new ImageGenerationException("image_not_configured", "The image AI or the media storage is not configured.");
@@ -191,14 +228,27 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
             var data = doc.ToDictionary();
             var name = FirestoreApi.GetString(data, "name");
             var (industries, topics) = ReadIndustriesAndTopics(data);
-            var prompt = ProfileHeaderPlanner.Build(name, industries, topics);
+
+            string prompt;
+            if (!string.IsNullOrWhiteSpace(adminPrompt))
+            {
+                prompt = ProfileHeaderPlanner.FromAdminPrompt(adminPrompt);
+            }
+            else
+            {
+                // The AI thinks up a scene from what this company really does; the keyword scenes are only the fallback.
+                var scene = await WriteSceneAsync(providerId, jobId, data, name, industries, topics, ct);
+                prompt = scene != null
+                    ? ProfileHeaderPlanner.FromScene(scene)
+                    : ProfileHeaderPlanner.Build(name, industries, topics);
+            }
 
             var started = DateTime.UtcNow;
             GeneratedImage image;
 
             try
             {
-                image = await _images.GenerateAsync(prompt, ct);
+                image = BannerCropper.ToBanner(await _images.GenerateAsync(prompt, ct));
             }
             catch (ImageGenerationException ex)
             {
@@ -221,10 +271,54 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
                 ["headerUpdatedAt"] = Timestamp.GetCurrentTimestamp()
             }, cancellationToken: ct);
 
+            await SyncCompanyMediaAsync(data, "bannerUrl", stored.Url, ct);
+
             if (!string.IsNullOrWhiteSpace(oldPath) && oldPath != stored.Pathname)
                 await _storage.DeleteAsync(oldPath, CancellationToken.None);
 
             return new HeaderResult(stored.Url, prompt, image.Model);
+        }
+
+        private async Task<string?> WriteSceneAsync(
+            string providerId, string? jobId, IDictionary<string, object> data, string name,
+            List<string> industries, List<string> topics, CancellationToken ct)
+        {
+            var started = DateTime.UtcNow;
+
+            try
+            {
+                var profile = ProfileFieldsMapper.Effective(data);
+                var brief = new BannerBrief(
+                    name, profile.Headline, profile.ShortDescription, profile.Overview,
+                    profile.Specialties, profile.Categories, topics, industries, ReadProductNames(data));
+
+                var chat = await _openAi.ChatJsonAsync(BannerSceneWriter.System, BannerSceneWriter.BuildUser(brief), 400, ct);
+                var scene = BannerSceneWriter.ParseScene(chat.Content);
+
+                await _runs.RecordAsync(providerId, jobId, "profile_header_scene", _openAi.AnalysisModel, scene != null ? "completed" : "failed",
+                    started, chat.PromptTokens, chat.CompletionTokens, 1, scene != null ? null : "unusable_scene");
+
+                return scene;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "[Profile] The banner scene could not be written for {ProviderId}; using the stock scene.", providerId);
+                return null;
+            }
+        }
+
+        private static List<string> ReadProductNames(IDictionary<string, object> providerData)
+        {
+            if (!providerData.TryGetValue("knowledgeProfile", out var raw) || raw is not IDictionary<string, object> profile ||
+                !profile.TryGetValue("products", out var products) || products is not IEnumerable<object> items)
+                return new List<string>();
+
+            return items
+                .OfType<IDictionary<string, object>>()
+                .Select(p => FirestoreApi.GetString(p, "name"))
+                .Where(n => n.Length > 0)
+                .Take(8)
+                .ToList();
         }
 
         public async Task RemoveHeaderAsync(string providerId, CancellationToken ct)
@@ -241,6 +335,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
                 ["headerPrompt"] = string.Empty,
                 ["headerUpdatedAt"] = Timestamp.GetCurrentTimestamp()
             }, cancellationToken: ct);
+
+            await SyncCompanyMediaAsync(doc.ToDictionary(), "bannerUrl", string.Empty, ct);
 
             if (!string.IsNullOrWhiteSpace(path))
                 await _storage.DeleteAsync(path, ct);

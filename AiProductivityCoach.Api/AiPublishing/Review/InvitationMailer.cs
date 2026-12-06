@@ -7,6 +7,9 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
 {
     public sealed record MailResult(bool Sent, string? Error);
 
+    /// <summary>One piece of content named in an invitation: its type, title and the link that opens it (after login).</summary>
+    public sealed record InviteDocument(string Type, string Title, string Url);
+
     /// <summary>
     /// Sends the invitation, review-request and password-reset emails through Resend (same sender
     /// address as the login codes). The texts are the defaults in <see cref="EmailTemplates"/>
@@ -15,7 +18,12 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
     public sealed class InvitationMailer
     {
         public const string DefaultPublicUrl = "https://ai-productivity-coach-zeta.vercel.app";
-        private const string LogoUrl = DefaultPublicUrl + "/logo.png";
+        public const string LogoUrl = DefaultPublicUrl + "/logo.png";
+        public const string MidrangeLogoUrl = DefaultPublicUrl + "/midrange-logo.png";
+
+        /// <summary>Every email that belongs to MIDRANGE carries the MIDRANGE logo, every other one the platform's own.</summary>
+        private static bool IsMidrange(string? platform) =>
+            string.Equals(platform?.Trim(), Domain.Platforms.Midrange, StringComparison.OrdinalIgnoreCase);
 
         // The website's font. Apple Mail and most phone mail apps load it; Gmail and Outlook ignore web
         // fonts and use the fallbacks, so the email looks clean everywhere.
@@ -75,7 +83,9 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
             _ => string.Empty
         };
 
-        public async Task<MailResult> SendInvitationAsync(string to, string providerName, string link, string language, string? platform = null)
+        public async Task<MailResult> SendInvitationAsync(
+            string to, string providerName, string link, string language, string? platform = null,
+            IReadOnlyList<InviteDocument>? documents = null)
         {
             var content = await _templates.EffectiveAsync(EmailKinds.Invitation, language);
             var values = new Dictionary<string, string>
@@ -84,7 +94,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
                 ["platform"] = PlatformLabel(platform)
             };
 
-            var (subject, html) = Render(EmailKinds.Invitation, language, content, values, link);
+            var (subject, html) = Render(EmailKinds.Invitation, language, content, values, link, platform, documents);
             return await SendAsync(to, subject, html, Array.Empty<MailAttachment>(), platform);
         }
 
@@ -109,7 +119,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
                 content = content with { Notes = content.Notes.Append(note).ToList() };
             }
 
-            var (subject, html) = Render(EmailKinds.Review, language, content, values, link ?? ReviewLink);
+            var (subject, html) = Render(EmailKinds.Review, language, content, values, link ?? ReviewLink, platform);
             return await SendAsync(to, subject, html, attachment == null ? Array.Empty<MailAttachment>() : new[] { attachment }, platform);
         }
 
@@ -146,7 +156,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
                 en ? "The button does not work? Copy this link into your browser:" : "Der Button funktioniert nicht? Kopieren Sie diesen Link in Ihren Browser:",
                 new[] { en
                     ? "For your security the link is only valid for a short time and can be used once."
-                    : "Aus Sicherheitsgründen ist der Link nur kurze Zeit gültig und einmal verwendbar." }));
+                    : "Aus Sicherheitsgründen ist der Link nur kurze Zeit gültig und einmal verwendbar." },
+                Domain.Platforms.Midrange));
 
             return await SendAsync(to, subject, html, Array.Empty<MailAttachment>(), Domain.Platforms.Midrange);
         }
@@ -289,6 +300,57 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
             return await SendAsync(to, subject, html);
         }
 
+        public sealed record PerformanceNotice(
+            string ProviderName, string Period, string Summary, IReadOnlyList<string> Numbers, IReadOnlyList<string> Tips, string Link);
+
+        /// <summary>
+        /// The monthly performance email: the short summary and the key numbers in the mail itself, the full report as the
+        /// attached PDF. Everything that came from data or the AI is HTML-encoded.
+        /// </summary>
+        public async Task<MailResult> SendPerformanceReportAsync(string to, PerformanceNotice n, string language, string? platform, MailAttachment? pdf)
+        {
+            var en = IsEnglish(language);
+            string E(string value) => WebUtility.HtmlEncode(value);
+
+            var subject = en ? $"Your performance report for {n.Period}" : $"Ihr Leistungsbericht für {n.Period}";
+            var notes = new List<string>
+            {
+                pdf != null
+                    ? (en ? "The full report is attached to this email as a PDF." : "Der vollständige Bericht ist dieser E-Mail als PDF angehängt.")
+                    : (en ? "You can open the full report in your dashboard." : "Den vollständigen Bericht finden Sie in Ihrem Dashboard.")
+            };
+
+            var html = Document(Frame(
+                en ? "Your monthly report" : "Ihr Monatsbericht",
+                en ? "Hello," : "Guten Tag,",
+                E(n.Summary),
+                E(n.ProviderName),
+                E(n.Period),
+                en ? "Your tips" : "Ihre Tipps",
+                n.Tips.Select(E).ToArray(),
+                n.Link,
+                en ? "Open dashboard" : "Dashboard öffnen",
+                en ? "The button does not work? Copy this link into your browser:" : "Der Button funktioniert nicht? Kopieren Sie diesen Link in Ihren Browser:",
+                notes.ToArray(),
+                platform,
+                NumbersBlock(n.Numbers)));
+
+            return await SendAsync(to, subject, html, pdf == null ? Array.Empty<MailAttachment>() : new[] { pdf }, platform);
+        }
+
+        private static string NumbersBlock(IReadOnlyList<string> numbers)
+        {
+            if (numbers.Count == 0) return string.Empty;
+
+            var cells = string.Concat(numbers.Select(line =>
+            {
+                var parts = line.Split('|', 2);
+                return $"<td style='padding:10px 6px;text-align:center;border:1px solid #e5e7eb;border-radius:8px'><div style='font-size:20px;font-weight:700;color:#111827'>{WebUtility.HtmlEncode(parts[0])}</div><div style='font-size:11px;color:#6b7280;margin-top:2px'>{WebUtility.HtmlEncode(parts.Length > 1 ? parts[1] : string.Empty)}</div></td>";
+            }));
+
+            return $"<table role='presentation' cellspacing='6' cellpadding='0' style='width:100%;margin:0 0 20px'><tr>{cells}</tr></table>";
+        }
+
         /// <summary>Sends the stored template with sample data to one address (the admin's own).</summary>
         public async Task<MailResult> SendTestAsync(string to, string kind, string language)
         {
@@ -331,8 +393,9 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
 
         /// <summary>The subject and the complete HTML document for any template content.</summary>
         public static (string Subject, string Html) Render(
-            string kind, string language, EmailContent content, IReadOnlyDictionary<string, string> values, string link) =>
-            (OneLine(EmailTemplates.Fill(content.Subject, values)), Document(Body(kind, language, content, values, link)));
+            string kind, string language, EmailContent content, IReadOnlyDictionary<string, string> values, string link,
+            string? platform = null, IReadOnlyList<InviteDocument>? documents = null) =>
+            (OneLine(EmailTemplates.Fill(content.Subject, values)), Document(Body(kind, language, content, values, link, platform, documents)));
 
         /// <summary>Wraps the email body in a complete HTML document that loads the website font.</summary>
         public static string Document(string body) => $@"<!DOCTYPE html>
@@ -356,7 +419,9 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
         private static string Text(string text, IReadOnlyDictionary<string, string> values) =>
             HtmlRenderer.Inline(EmailTemplates.Fill(text, values)).Replace("\n", "<br/>");
 
-        private static string Body(string kind, string language, EmailContent content, IReadOnlyDictionary<string, string> values, string link)
+        private static string Body(
+            string kind, string language, EmailContent content, IReadOnlyDictionary<string, string> values, string link,
+            string? platform = null, IReadOnlyList<InviteDocument>? documents = null)
         {
             var en = IsEnglish(language);
             string Encoded(string key) => WebUtility.HtmlEncode(values.GetValueOrDefault(key) ?? string.Empty);
@@ -390,14 +455,51 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
                 link,
                 Text(content.Button, values),
                 en ? "The button does not work? Copy this link into your browser:" : "Der Button funktioniert nicht? Kopieren Sie diesen Link in Ihren Browser:",
-                content.Notes.Select(n => Text(n, values)).ToArray());
+                content.Notes.Select(n => Text(n, values)).ToArray(),
+                platform,
+                kind == EmailKinds.Invitation ? DocumentsBlock(documents, en) : string.Empty);
         }
+
+        /// <summary>
+        /// The titles and links of the content the company will find (not the content itself). Titles come from the AI
+        /// or an admin, so everything is HTML-encoded; the links are our own review links.
+        /// </summary>
+        private static string DocumentsBlock(IReadOnlyList<InviteDocument>? documents, bool en)
+        {
+            if (documents == null || documents.Count == 0) return string.Empty;
+
+            var groups = new[] { "whitepaper", "webinar", "article" }
+                .Select(type => (Type: type, Items: documents.Where(d => d.Type == type).ToList()))
+                .Where(g => g.Items.Count > 0);
+
+            var rows = string.Concat(groups.Select(g =>
+                $"<p style='margin:12px 0 4px;color:#6b7280;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em'>{WebUtility.HtmlEncode(PluralLabel(g.Type, en))}</p>" +
+                string.Concat(g.Items.Select(d =>
+                    $"<p style='margin:0 0 8px;font-size:14px;line-height:1.4'><a href='{WebUtility.HtmlEncode(d.Url)}' style='color:#111827;font-weight:600;text-decoration:none'>{WebUtility.HtmlEncode(d.Title)}</a><br/>" +
+                    $"<a href='{WebUtility.HtmlEncode(d.Url)}' style='color:#2563eb;font-size:12px;word-break:break-all'>{WebUtility.HtmlEncode(d.Url)}</a></p>"))));
+
+            return $@"<div style='margin:0 0 24px;padding:14px 16px;border:1px solid #e5e7eb;border-radius:12px'>
+      <p style='margin:0;color:#111827;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em'>{(en ? "Content prepared for you" : "Für Sie vorbereitete Inhalte")}</p>{rows}
+      <p style='margin:8px 0 0;color:#6b7280;font-size:12px'>{(en ? "The links open after you sign in." : "Die Links öffnen sich nach der Anmeldung.")}</p>
+    </div>";
+        }
+
+        private static string PluralLabel(string type, bool en) => type switch
+        {
+            "whitepaper" => en ? "Whitepapers" : "Whitepaper",
+            "webinar" => en ? "Webinars" : "Webinare",
+            _ => en ? "Articles" : "Artikel"
+        };
 
         // All dynamic parts passed in here are already HTML-encoded by the callers.
         private static string Frame(
             string heading, string greeting, string intro, string cardTitle, string cardSub,
-            string listTitle, string[] list, string link, string button, string fallbackText, string[] notes)
+            string listTitle, string[] list, string link, string button, string fallbackText, string[] notes,
+            string? platform = null, string documentsHtml = "")
         {
+            var midrange = IsMidrange(platform);
+            var logo = midrange ? MidrangeLogoUrl : LogoUrl;
+            var brand = midrange ? "MIDRANGE" : "AI-Productivity Coach";
             var safeLink = WebUtility.HtmlEncode(link);
             var noteHtml = string.Concat(notes.Select(n => $"<p style='margin:0 0 4px;color:#6b7280;font-size:12px;line-height:1.5'>{n}</p>"));
 
@@ -407,7 +509,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
             return $@"<div style='background:#f3f4f6;padding:32px 12px;font-family:{FontStack}'>
 <div style='max-width:540px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:18px;overflow:hidden'>
   <div style='padding:26px 32px 0;text-align:center'>
-    <img src='{LogoUrl}' alt='AI-Productivity Coach' style='height:44px;object-fit:contain' />
+    <img src='{logo}' alt='{brand}' style='height:44px;object-fit:contain' />
   </div>
   <div style='padding:22px 32px 30px'>
     <h1 style='margin:0 0 18px;font-size:22px;line-height:1.3;color:#111827;text-align:center'>{heading}</h1>
@@ -421,6 +523,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
 
     {listBlock}
 
+    {documentsHtml}
+
     <div style='text-align:center;margin:0 0 20px'>
       <a href='{safeLink}' style='display:inline-block;background:#111827;color:#ffffff;text-decoration:none;padding:14px 30px;border-radius:999px;font-weight:700;font-size:15px'>{button}</a>
     </div>
@@ -431,7 +535,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
     <div style='border-top:1px solid #f0f0f0;padding-top:14px'>{noteHtml}</div>
   </div>
 </div>
-<p style='text-align:center;color:#9ca3af;font-size:11px;margin:16px 0 0'>AI-Productivity Coach</p>
+<p style='text-align:center;color:#9ca3af;font-size:11px;margin:16px 0 0'>{brand}</p>
 </div>";
         }
 

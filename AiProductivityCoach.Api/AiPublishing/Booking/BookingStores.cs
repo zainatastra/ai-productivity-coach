@@ -93,6 +93,18 @@ namespace AiProductivityCoach.Api.AiPublishing.Booking
             return snapshot.Documents.Select(doc => FirestoreApi.ToApi(doc)).ToList();
         }
 
+        public async Task<List<(DateTime At, long PriceCents)>> ListForProviderAsync(string providerId, int limit = 500)
+        {
+            var snapshot = await Bookings.WhereEqualTo("providerId", providerId).Limit(limit).GetSnapshotAsync();
+
+            return snapshot.Documents
+                .Select(doc => doc.ToDictionary())
+                .Select(data => (FirestoreApi.GetDate(data, "createdAt"), FirestoreApi.GetLong(data, "priceCents")))
+                .Where(row => row.Item1 != null)
+                .Select(row => (row.Item1!.Value.ToUniversalTime(), row.Item2))
+                .ToList();
+        }
+
         public async Task<List<Dictionary<string, object?>>> ListForContentAsync(string contentId)
         {
             var snapshot = await Bookings.WhereEqualTo("contentId", contentId).Limit(50).GetSnapshotAsync();

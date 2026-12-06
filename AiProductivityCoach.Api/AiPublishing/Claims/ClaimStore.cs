@@ -32,9 +32,12 @@ namespace AiProductivityCoach.Api.AiPublishing.Claims
             return doc.Id;
         }
 
+        /// <summary>The claims in one state, or every claim when <paramref name="state"/> is "all" (newest first).</summary>
         public async Task<List<Dictionary<string, object?>>> ListAsync(string state, int limit = 100)
         {
-            var snapshot = await Claims.WhereEqualTo("state", state).Limit(limit).GetSnapshotAsync();
+            var snapshot = state == "all"
+                ? await Claims.Limit(limit).GetSnapshotAsync()
+                : await Claims.WhereEqualTo("state", state).Limit(limit).GetSnapshotAsync();
 
             return snapshot.Documents
                 .Select(doc => FirestoreApi.ToApi(doc))

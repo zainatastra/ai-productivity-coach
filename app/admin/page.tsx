@@ -2,7 +2,7 @@
 
 import { PageSkeleton, ListSkeleton, FormSkeleton } from "@/components/loading/Skeleton";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { getAuth, onAuthStateChanged, signOut } from "firebase/auth";
 import { getFirestore, collection, getDocs } from "firebase/firestore";
 import { Eye } from "lucide-react";
@@ -10,6 +10,7 @@ import { API_BASE_URL } from "@/services/api";
 import { useLanguage } from "@/services/LanguageContext";
 import { adminApp } from "@/services/firebase";
 import AiPublishingWorkspace from "@/components/ai-publishing/AiPublishingWorkspace";
+import AiPublishingSection, { type AiSection } from "@/components/ai-publishing/AiPublishingSection";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid,
@@ -23,6 +24,7 @@ import {
   ExternalLink, ShieldCheck, ChevronRight,
   History, Activity, Filter, RefreshCw, CalendarDays,
   MoreVertical, KeyRound, ShieldOff, Sparkles,
+  Mail, BadgeCheck, Tag, FileUp, ChevronDown, BarChart3,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PieChart, Pie, Cell } from "recharts";
@@ -52,7 +54,7 @@ interface DashboardData {
   inactiveUsers: number;
 }
 
-type AdminMenu = "dashboard" | "users" | "access" | "reviews" | "aipublishing" | "audit" | "bugs" | "content" | "conversations" | "settings";
+type AdminMenu = "dashboard" | "users" | "access" | "reviews" | "aipublishing" | "aip_email" | "aip_claims" | "aip_pricing" | "aip_performance" | "aip_import" | "audit" | "bugs" | "content" | "conversations" | "settings";
 
 const PAGE_TITLES: Record<AdminMenu, string> = {
   dashboard:     "Admin Dashboard",
@@ -60,6 +62,11 @@ const PAGE_TITLES: Record<AdminMenu, string> = {
   access:        "Access Control",
   reviews:       "Provider Reviews",
   aipublishing:  "KI-Publishing",
+  aip_email:     "KI-Publishing",
+  aip_claims:    "KI-Publishing",
+  aip_pricing:   "KI-Publishing",
+  aip_performance: "KI-Publishing",
+  aip_import:    "KI-Publishing",
   audit:         "Audit Logs",
   bugs:          "Bug Reports",
   content:       "Content Management",
@@ -129,6 +136,7 @@ export default function AdminDashboard() {
   const [showLogoutModal,           setShowLogoutModal]           = useState(false);
   const [mobileSidebarOpen,         setMobileSidebarOpen]         = useState(false);
   const [sidebarCollapsed,          setSidebarCollapsed]          = useState(false);
+  const [aiMenuOpen,                 setAiMenuOpen]                = useState(false);
   const [conversations,             setConversations]             = useState<any[]>([]);
   const [selectedUserConversations, setSelectedUserConversations] = useState<any[]>([]);
   const [conversationModalOpen,     setConversationModalOpen]     = useState(false);
@@ -959,6 +967,15 @@ export default function AdminDashboard() {
     await handleProviderDecision(providerConfirmAction);
   };
 
+  // Sub-menu of AI Publishing in the sidebar; each entry is its own page.
+  const aiSubItems: { key: AdminMenu; section: AiSection; label: string; Icon: any }[] = [
+    { key: "aip_email",   section: "email",   label: language === "en" ? "Email settings" : "E-Mail-Einstellungen", Icon: Mail },
+    { key: "aip_claims",  section: "claims",  label: language === "en" ? "Claim requests" : "Claim-Anfragen",        Icon: BadgeCheck },
+    { key: "aip_pricing", section: "pricing", label: language === "en" ? "Prices & bookings" : "Preise & Buchungen", Icon: Tag },
+    { key: "aip_performance", section: "performance", label: language === "en" ? "Performance" : "Leistung", Icon: BarChart3 },
+    { key: "aip_import",  section: "import",  label: language === "en" ? "CSV import" : "CSV-Import",                Icon: FileUp },
+  ];
+
   const goTo = (key: AdminMenu) => { setActiveMenu(key); setMobileSidebarOpen(false); };
 
   /* ── reusable coming-soon block ── */
@@ -1061,6 +1078,11 @@ export default function AdminDashboard() {
         .adm-nb:hover  { background: #f5f5f5; color: #111; }
         .adm-nb.active { background: #f0f0f0; color: #0d1117; font-weight: 700; }
         .adm-nb.col    { justify-content: center; }
+        .adm-sub { position: relative; margin: 2px 0 4px 18px; padding-left: 14px; display: flex; flex-direction: column; gap: 2px; border-left: 1.5px solid #e5e7eb; }
+        .adm-sub-wrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .28s ease, opacity .22s ease; }
+        .adm-sub-wrap.open { grid-template-rows: 1fr; opacity: 1; }
+        .adm-sub-inner { overflow: hidden; min-height: 0; }
+        .adm-nb-sub { padding: 8px 10px; font-size: 12.5px; }
 
         .adm-lo-wrap { padding: 8px; border-top: 1px solid #f0f0f0; flex-shrink: 0; }
         .adm-lo-btn {
@@ -1820,15 +1842,46 @@ export default function AdminDashboard() {
 
           <nav className="adm-nav">
             {navItems.map(({ key, label, Icon }) => (
-              <button
-                key={key}
-                onClick={() => goTo(key)}
-                className={`adm-nb ${activeMenu === key ? "active" : ""} ${sidebarCollapsed ? "col" : ""}`}
-                title={sidebarCollapsed ? label : undefined}
-              >
-                <Icon size={16} style={{ flexShrink: 0 }} />
-                {!sidebarCollapsed && label}
-              </button>
+              <Fragment key={key}>
+                <button
+                  onClick={() => goTo(key)}
+                  className={`adm-nb ${(key === "aipublishing" ? activeMenu === key : activeMenu === key) ? "active" : ""} ${sidebarCollapsed ? "col" : ""}`}
+                  title={sidebarCollapsed ? label : undefined}
+                >
+                  <Icon size={16} style={{ flexShrink: 0 }} />
+                  {!sidebarCollapsed && <span style={{ flex: 1, minWidth: 0 }}>{label}</span>}
+                  {!sidebarCollapsed && key === "aipublishing" && (
+                    <span
+                      role="button"
+                      aria-label={aiMenuOpen ? "Collapse" : "Expand"}
+                      onClick={(e) => { e.stopPropagation(); setAiMenuOpen((v) => !v); }}
+                      style={{ display: "flex", padding: 2 }}
+                    >
+                      <ChevronDown size={14} style={{ transition: "transform .25s ease", transform: aiMenuOpen ? "rotate(180deg)" : "none" }} />
+                    </span>
+                  )}
+                </button>
+
+                {key === "aipublishing" && !sidebarCollapsed && (
+                  <div className={`adm-sub-wrap ${aiMenuOpen ? "open" : ""}`} aria-hidden={!aiMenuOpen}>
+                    <div className="adm-sub-inner">
+                      <div className="adm-sub">
+                        {aiSubItems.map(({ key: subKey, label: subLabel, Icon: SubIcon }) => (
+                          <button
+                            key={subKey}
+                            tabIndex={aiMenuOpen ? 0 : -1}
+                            onClick={() => goTo(subKey)}
+                            className={`adm-nb adm-nb-sub ${activeMenu === subKey ? "active" : ""}`}
+                          >
+                            <SubIcon size={15} style={{ flexShrink: 0 }} />
+                            <span>{subLabel}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </Fragment>
             ))}
           </nav>
 
@@ -2564,6 +2617,16 @@ export default function AdminDashboard() {
                     />
                   </div>
                 )}
+
+                {aiSubItems.map((item) => activeMenu === item.key && (
+                  <div key={item.key} style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
+                    <AiPublishingSection
+                      section={item.section}
+                      language={language === "en" ? "en" : "de"}
+                      getToken={async () => (auth.currentUser ? auth.currentUser.getIdToken() : null)}
+                    />
+                  </div>
+                ))}
 
                 {/* ══════════ BUG REPORTS — COMING SOON ══════════ */}
                 {activeMenu === "bugs" && (

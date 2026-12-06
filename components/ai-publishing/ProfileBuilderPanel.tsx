@@ -62,6 +62,7 @@ export default function ProfileBuilderPanel({ lang, providerId, api, archived, o
   const [info, setInfo] = useState("");
 
   const [logoUrlInput, setLogoUrlInput] = useState("");
+  const [headerPrompt, setHeaderPrompt] = useState("");
   const [previewLink, setPreviewLink] = useState<{ active: boolean; createdAt: string | null } | null>(null);
   const [newPreviewUrl, setNewPreviewUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -132,7 +133,8 @@ export default function ProfileBuilderPanel({ lang, providerId, api, archived, o
       async () => { setLogoUrlInput(""); await load(); });
   const removeLogo = () => { setConfirmLogoRemove(false); void run("logo-remove", () => api(`/api/ai/providers/${providerId}/profile/logo`, { method: "DELETE" }), () => load()); };
 
-  const generateHeader = () => run("header", () => api(`/api/ai/providers/${providerId}/profile/header/generate`, { method: "POST" }), () => load());
+  const generateHeader = () =>
+    run("header", () => api(`/api/ai/providers/${providerId}/profile/header/generate`, { method: "POST", body: JSON.stringify({ prompt: headerPrompt.trim() }) }), () => load());
   const removeHeader = () => run("header-remove", () => api(`/api/ai/providers/${providerId}/profile/header`, { method: "DELETE" }), () => load());
 
   const createPreviewLink = () =>
@@ -331,6 +333,12 @@ export default function ProfileBuilderPanel({ lang, providerId, api, archived, o
             ) : (
               <div className="aip-meta" style={{ marginBottom: 10 }}>{t("pb_headerNone")}</div>
             )}
+
+            <div className="aip-label" style={{ marginTop: 12 }}>{t("pb_headerPrompt")}</div>
+            <textarea className="aip-input" style={{ width: "100%", minHeight: 64, padding: 10 }} maxLength={600}
+              value={headerPrompt} placeholder={t("pb_headerPromptPh")} disabled={!!busy || archived}
+              onChange={(e) => setHeaderPrompt(e.target.value)} />
+            <div className="aip-help" style={{ marginTop: 4 }}>{t("pb_headerPromptHelp")}</div>
 
             <div className="aip-row wrap" style={{ marginTop: 12 }}>
               <button className="aip-btn ghost" onClick={generateHeader} disabled={!!busy || archived || !data.headerConfigured}>

@@ -12,10 +12,12 @@ namespace AiProductivityCoach.Api.Controllers
     public class ProvidersController : ControllerBase
     {
         private readonly FirestoreDb _firestore;
+        private readonly AiProductivityCoach.Api.AiPublishing.Booking.PricingStore _pricing;
 
-        public ProvidersController(FirestoreDb firestore)
+        public ProvidersController(FirestoreDb firestore, AiProductivityCoach.Api.AiPublishing.Booking.PricingStore pricing)
         {
             _firestore = firestore;
+            _pricing = pricing;
         }
 
         // =====================================================
@@ -140,13 +142,13 @@ namespace AiProductivityCoach.Api.Controllers
                         ? ConvertForApi(about)
                         : new Dictionary<string, object?>(),
                     ["posts"] = posts,
-                    ["whitepapers"] = EnsurePublicWhitepaperSlugs(
-                        GetListOfMaps(approvedSnapshot, "whitepapers")),
+                    ["whitepapers"] = await AttachPricesAsync(EnsurePublicWhitepaperSlugs(
+                        GetListOfMaps(approvedSnapshot, "whitepapers")), "whitepaper"),
                     ["products"] = GetListOfMaps(approvedSnapshot, "products"),
                     ["contacts"] = GetListOfMaps(approvedSnapshot, "contacts"),
                     ["appointments"] = GetListOfMaps(approvedSnapshot, "appointments"),
-                    ["webinars"] = EnsurePublicWebinarSlugs(
-                        GetListOfMaps(approvedSnapshot, "webinars")),
+                    ["webinars"] = await AttachPricesAsync(EnsurePublicWebinarSlugs(
+                        GetListOfMaps(approvedSnapshot, "webinars")), "webinar"),
                     ["events"] = GetListOfMaps(approvedSnapshot, "events")
                 };
 
@@ -578,6 +580,52 @@ namespace AiProductivityCoach.Api.Controllers
             }
 
             return posts;
+        }
+
+        /// <summary>
+        /// Adds the booking price to each AI-created whitepaper or webinar (the ones that came from the AI engine carry a
+        /// sourceContentId): its own price if it has one, otherwise the default. Only the price numbers go out, nothing
+        /// else from the content record. A piece with no price set simply has no "price" entry.
+        /// </summary>
+        private async Task<List<Dictionary<string, object?>>> AttachPricesAsync(List<Dictionary<string, object?>> items, string contentType)
+        {
+            if (items.Count == 0) return items;
+
+            try
+            {
+                var global = await _pricing.LoadAsync();
+
+                await Task.WhenAll(items.Select(async item =>
+                {
+                    var contentId = GetNullableString(item, "sourceContentId");
+                    if (contentId.Length == 0) return;
+
+                    var piece = await _firestore.Collection(AiProductivityCoach.Api.AiPublishing.Domain.AiCollections.Content)
+                        .Document(contentId).GetSnapshotAsync();
+
+                    long? pieceBase = null, piecePerLead = null;
+                    if (piece.Exists) (pieceBase, piecePerLead) = AiProductivityCoach.Api.AiPublishing.Booking.PricingStore.PieceOverride(piece.ToDictionary());
+
+                    var rates = AiProductivityCoach.Api.AiPublishing.Booking.BookingPricing.Effective(contentType, global, pieceBase, piecePerLead);
+                    if (!AiProductivityCoach.Api.AiPublishing.Booking.BookingPricing.IsPriced(contentType, rates)) return;
+
+                    lock (item)
+                    {
+                        item["price"] = new Dictionary<string, object?>
+                        {
+                            ["baseCents"] = rates.BaseCents,
+                            ["perLeadCents"] = rates.PerLeadCents,
+                            ["currency"] = "EUR"
+                        };
+                    }
+                }));
+            }
+            catch (Exception)
+            {
+                // Prices are decoration on a public page: never let them break the profile.
+            }
+
+            return items;
         }
 
         private static List<Dictionary<string, object?>> EnsurePublicWhitepaperSlugs(

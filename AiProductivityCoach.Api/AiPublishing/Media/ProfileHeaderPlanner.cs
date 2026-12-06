@@ -12,8 +12,9 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
         // The actual pixel size is fixed by the image API call (OpenAiImageClient); this only guides
         // the composition so the result still works when cropped into a wide banner by the frontend.
         private const string Suffix =
-            " Wide, landscape banner composition with the main visual interest centred so it still works " +
-            "when cropped wider. No text, no letters, no numbers, no logos, no watermarks, no recognizable " +
+            " Extremely wide panoramic banner composition (about 4:1): keep all important elements inside the " +
+            "horizontal middle band, with calm empty space above and below, because the picture is cropped " +
+            "to a thin horizontal strip. No text, no letters, no numbers, no logos, no watermarks, no recognizable " +
             "real people. Calm, professional, modern corporate style.";
 
         private static readonly (string[] Keywords, string Scene)[] IndustryScenes =
@@ -34,6 +35,19 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
 
         private const string DefaultScene =
             "a calm, modern workspace with abstract geometric shapes and soft structured lines suggesting organised, professional work";
+
+        public const int MaxAdminPromptLength = 600;
+
+        /// <summary>
+        /// The admin's own description of the banner, wrapped with the same safety/format rules. The admin text only
+        /// describes the scene; the wide format and the "no text, no logos, no real people" rules always apply.
+        /// </summary>
+        public static string FromAdminPrompt(string adminPrompt) =>
+            $"A professional, very wide panoramic company header banner showing: {adminPrompt.Trim()}." + Suffix;
+
+        /// <summary>The AI art director's scene for this specific company, wrapped with the same safety and format rules.</summary>
+        public static string FromScene(string scene) =>
+            $"A professional, very wide panoramic company header banner for a B2B website. {scene.Trim()}" + Suffix;
 
         /// <summary>A neutral, brand-appropriate banner prompt built from what the research actually found.</summary>
         public static string Build(string providerName, IReadOnlyList<string> industries, IReadOnlyList<string> topics)

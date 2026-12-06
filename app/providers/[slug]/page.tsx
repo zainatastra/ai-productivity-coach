@@ -27,6 +27,7 @@ import {
 import ProviderEmbedBridge from "@/components/ProviderEmbedBridge";
 import ClaimProfile from "@/components/ClaimProfile";
 import { API_BASE_URL } from "@/services/api";
+import { trackView } from "@/services/trackView";
 import { useLanguage } from "@/services/LanguageContext";
 
 type PublicProvider = {
@@ -153,6 +154,7 @@ export default function ProviderProfilePage() {
         }
 
         setProfile(payload);
+        trackView(slug, "profile");
       } catch (e) {
         console.error("Public provider profile failed:", e);
         setError(language === "de" ? "Dieses Anbieterprofil konnte nicht geladen werden." : "Unable to load this provider profile.");
@@ -689,6 +691,19 @@ export default function ProviderProfilePage() {
 
         .pp-whitepaper-body {
           padding:16px;
+        }
+
+        .pp-price-tag {
+          display:inline-block;
+          margin:0 0 12px;
+          padding:4px 10px;
+          border-radius:999px;
+          background:#ecfdf5;
+          border:1px solid #a7f3d0;
+          color:#047857;
+          font-size:12px;
+          font-weight:800;
+          letter-spacing:-.01em;
         }
 
         .pp-whitepaper-title {
@@ -1517,6 +1532,22 @@ const formatEventDate = (value: string) => {
 
 const formatEventTime = (value: string) => value ? value.slice(0, 5) : "";
 
+// The booking price of an AI-created whitepaper or webinar, as shown on its card. Prices are whole cents.
+const formatPriceTag = (price: any, isGerman: boolean): string => {
+  if (!price) return "";
+
+  const base = Number(price.baseCents) || 0;
+  const perLead = Number(price.perLeadCents) || 0;
+  if (base <= 0 && perLead <= 0) return "";
+
+  const money = (cents: number) =>
+    new Intl.NumberFormat(isGerman ? "de-DE" : "en-GB", { style: "currency", currency: "EUR" }).format(cents / 100);
+  const leadWord = isGerman ? "pro Lead" : "per lead";
+
+  if (base > 0 && perLead > 0) return `${money(base)} + ${money(perLead)} ${leadWord}`;
+  return perLead > 0 ? `${money(perLead)} ${leadWord}` : money(base);
+};
+
 function PublicItems({
   title,
   items,
@@ -1610,6 +1641,10 @@ function PublicItems({
                   <h3 className="pp-webinar-title">
                     {item[primary] || labels.webinar}
                   </h3>
+
+                  {formatPriceTag(item.price, isGerman) && (
+                    <div className="pp-price-tag">{formatPriceTag(item.price, isGerman)}</div>
+                  )}
 
                   {href && (
                     <a className="pp-webinar-button" href={href}>
@@ -1796,6 +1831,10 @@ function PublicItems({
                   <h3 className="pp-whitepaper-title">
                     {item[primary] || "Whitepaper"}
                   </h3>
+
+                  {formatPriceTag(item.price, isGerman) && (
+                    <div className="pp-price-tag">{formatPriceTag(item.price, isGerman)}</div>
+                  )}
 
                   {href && (
                     <a className="pp-whitepaper-button" href={href}>

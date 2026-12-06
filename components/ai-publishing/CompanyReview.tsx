@@ -9,6 +9,7 @@ import { CONTENT_ERRORS, CONTENT_TYPES, ERRORS, EXTRA_ERRORS, Lang, TEXT, tr } f
 import { EditPanel } from "./DraftWorkspace";
 import { AIP_CSS } from "./aipStyles";
 import { BookingForm } from "./BookingPanels";
+import PerformanceDashboard from "./PerformanceDashboard";
 import { RT, rt, type RKey } from "./reviewText";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -66,6 +67,9 @@ export default function CompanyReview() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [listType, setListType] = useState("");
   const [listPlatform, setListPlatform] = useState("");
+  // The two pages of the overview: the content list, and how the profile and content perform.
+  const [overviewTab, setOverviewTab] = useState<"content" | "performance">("content");
+  const [perfProvider, setPerfProvider] = useState("");
   const [editing, setEditing] = useState(false);
   // The providers this person belongs to (and whether the MIDRANGE preview is switched on): for the "open preview" button.
   const [me, setMe] = useState<{ previewReady: boolean; providers: { id: string; name: string; platforms: string[] }[] } | null>(null);
@@ -530,8 +534,48 @@ export default function CompanyReview() {
   }
 
   /* list view */
+  const providersForStats = me?.providers ?? [];
+  const activePerfProvider = perfProvider || providersForStats[0]?.id || "";
+  const overviewTabs = (
+    <div className="cr-row" style={{ marginBottom: 14 }} role="tablist">
+      {([["content", lang === "de" ? "Inhalte" : "Content"], ["performance", lang === "de" ? "Leistung" : "Performance"]] as const).map(([key, label]) => (
+        <button key={key} className="cr-chip" role="tab" aria-selected={overviewTab === key}
+          style={overviewTab === key ? { background: "#111827", color: "#fff", borderColor: "#111827" } : undefined}
+          onClick={() => setOverviewTab(key)}>
+          <span>{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  if (overviewTab === "performance") {
+    return shell(
+      <>
+        {overviewTabs}
+        {providersForStats.length > 1 && (
+          <div className="cr-row" style={{ marginBottom: 12 }}>
+            {providersForStats.map((p) => (
+              <button key={p.id} className="cr-chip" aria-pressed={activePerfProvider === p.id}
+                style={activePerfProvider === p.id ? { background: "#0284c7", color: "#fff", borderColor: "#0284c7" } : undefined}
+                onClick={() => setPerfProvider(p.id)}>
+                <span>{p.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {activePerfProvider ? (
+          <PerformanceDashboard key={activePerfProvider} providerId={activePerfProvider} lang={lang} mode="company"
+            getToken={async () => (user ? user.getIdToken() : null)} />
+        ) : (
+          <div className="cr-card"><Loader2 size={16} className="cr-spin" /> <span>{t("c_loading")}</span></div>
+        )}
+      </>,
+    );
+  }
+
   return shell(
     <>
+      {overviewTabs}
       {error && <div className="cr-error">{error}</div>}
       {me?.previewReady && me.providers.filter((p) => p.platforms.includes("midrange")).map((p) => (
         <div key={p.id} className="cr-card" style={{ padding: 16 }}>

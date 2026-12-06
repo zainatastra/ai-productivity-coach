@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, FileUp, Loader2 } from "lucide-react";
+import { Check, FileUp, Loader2, Trash2, UploadCloud, X } from "lucide-react";
 import { CONTENT_ERRORS, ERRORS, EXTRA_ERRORS, Lang, tr } from "./aiPublishingText";
 import { rt, type RKey } from "./reviewText";
 import type { Api } from "./DraftWorkspace";
@@ -21,16 +21,18 @@ const errorOf = (res: { status: number; code?: string }, lang: Lang) => {
   return reason(res.code, lang) || rt("c_err_generic", lang);
 };
 
-export default function ImportPanel({ lang, api, onImported }: { lang: Lang; api: Api; onImported: () => void }) {
+export default function ImportPanel({ lang, api, onImported, standalone = false }: { lang: Lang; api: Api; onImported: () => void; standalone?: boolean }) {
   const t = (key: RKey) => rt(key, lang);
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(standalone);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [startResearch, setStartResearch] = useState(false);
   const [busy, setBusy] = useState("");
   const [done, setDone] = useState(0);
   const [outcomes, setOutcomes] = useState<Outcome[] | null>(null);
   const [error, setError] = useState("");
+  const [fileInfo, setFileInfo] = useState<{ name: string; size: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const reset = () => {
@@ -39,12 +41,14 @@ export default function ImportPanel({ lang, api, onImported }: { lang: Lang; api
     setError("");
     setDone(0);
     setStartResearch(false);
+    setFileInfo(null);
     if (fileRef.current) fileRef.current.value = "";
   };
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
     reset();
+    setFileInfo({ name: file.name, size: file.size });
     setBusy("read");
 
     const text = await file.text();
@@ -90,6 +94,10 @@ export default function ImportPanel({ lang, api, onImported }: { lang: Lang; api
     onImported();
   };
 
+  const sizeLabel = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+  const total = preview?.counts.ok ?? 0;
+  const progress = busy === "import" && total > 0 ? Math.round((done / total) * 100) : busy === "read" ? 35 : 100;
+
   const created = outcomes?.filter((o) => o.ok).length ?? 0;
   const failed = (outcomes || []).filter((o) => !o.ok);
   const queued = outcomes?.filter((o) => o.researchQueued).length ?? 0;
@@ -102,17 +110,55 @@ export default function ImportPanel({ lang, api, onImported }: { lang: Lang; api
           <h3 className="aip-h3"><FileUp size={16} /> <span>{t("im_title")}</span></h3>
           <p className="aip-help">{t("im_help")}</p>
         </div>
-        <button className="aip-btn ghost" onClick={() => setOpen((v) => !v)}><span>{open ? t("es_close") : t("es_open")}</span></button>
+        {!standalone && <button className="aip-btn ghost" onClick={() => setOpen((v) => !v)}><span>{open ? t("es_close") : t("es_open")}</span></button>}
       </div>
 
       {open && (
         <>
           {!outcomes && (
-            <div className="aip-row wrap" style={{ margin: 0 }}>
-              <input ref={fileRef} type="file" accept=".csv,text/csv,text/plain" disabled={!!busy}
+            <>
+              <input ref={fileRef} type="file" accept=".csv,text/csv,text/plain" disabled={!!busy} hidden
                 onChange={(e) => { void choose(e.target.files?.[0]); }} aria-label={t("im_choose")} />
-              {busy === "read" && <span className="aip-meta"><Loader2 size={13} className="aip-spin" /> {t("im_reading")}</span>}
-            </div>
+
+              {!fileInfo && (
+                <div
+                  className={`aip-drop ${dragging ? "over" : ""}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => fileRef.current?.click()}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileRef.current?.click(); } }}
+                  onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => { e.preventDefault(); setDragging(false); void choose(e.dataTransfer.files?.[0]); }}
+                >
+                  <div className="aip-drop-icon"><UploadCloud size={26} /></div>
+                  <div className="aip-drop-title">{t("im_drop")} <u>{t("im_browse")}</u></div>
+                  <div className="aip-drop-hint">{t("im_hint")}</div>
+                </div>
+              )}
+
+              {fileInfo && (
+                <div className="aip-file-card">
+                  <div className="aip-file-top">
+                    <div className="aip-file-badge">CSV</div>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="aip-file-name">{fileInfo.name}</div>
+                      <div className="aip-file-size">
+                        {sizeLabel(fileInfo.size)}
+                        {busy === "read" && <> · {t("im_reading")}</>}
+                        {busy === "import" && <> · {t("im_progress")} {done} / {total}</>}
+                      </div>
+                    </div>
+                    <button className="aip-file-remove" onClick={reset} disabled={busy === "import"} aria-label={t("im_remove")} title={t("im_remove")}>
+                      {busy === "read" ? <X size={18} /> : <Trash2 size={18} />}
+                    </button>
+                  </div>
+                  {(busy === "read" || busy === "import") && (
+                    <div className="aip-file-bar"><div style={{ width: `${progress}%` }} /></div>
+                  )}
+                </div>
+              )}
+            </>
           )}
 
           {error && <div className="aip-error-text" style={{ marginTop: 10 }}>{error}</div>}

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import ProviderEmbedBridge from "@/components/ProviderEmbedBridge";
 import { API_BASE_URL } from "@/services/api";
+import { trackView } from "@/services/trackView";
 
 type WebinarPayload = {
   providerId: string;
@@ -137,6 +138,7 @@ export default function PublicWebinarPage() {
         }
 
         setPayload(result);
+        trackView(slug, "webinar", result?.webinar?.id);
 
         const canonicalSlug =
           typeof result?.canonicalWebinarSlug === "string"

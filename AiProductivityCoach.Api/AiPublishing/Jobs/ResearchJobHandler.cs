@@ -780,14 +780,25 @@ namespace AiProductivityCoach.Api.AiPublishing.Jobs
                     "  \"products\": [{\"name\": \"Produktname laut Text\", \"summary\": \"1 Satz laut Text\"}],\n" +
                     "  \"topics\": [\"Themenschwerpunkte\"],\n" +
                     "  \"industries\": [\"Zielbranchen, falls genannt\"],\n" +
-                    "  \"specialties\": [\"konkrete Kompetenzen/Schwerpunkte laut Text\"],\n" +
+                    "  \"specialties\": [\"4-6 scharfe Fachkompetenzen, siehe Regeln unten\"],\n" +
                     "  \"categories\": [\"kurze Branchen-/Kategorie-Schlagworte, max. 3-5 Wörter je Eintrag\"],\n" +
                     "  \"headquarters\": \"Hauptsitz/Standort laut Text, sonst leer\",\n" +
                     "  \"foundedYear\": \"Gründungsjahr laut Text als 4-stellige Zahl, sonst leer\",\n" +
                     "  \"employeeRange\": \"Mitarbeiterzahl/-spanne laut Text, sonst leer\",\n" +
                     "  \"contact\": {\"email\": \"\", \"phone\": \"\", \"address\": \"\"},\n" +
                     "  \"hasSoftwareProduct\": false\n" +
-                    "}";
+                    "}\n\n" +
+                    "Regeln für \"specialties\" (sehr wichtig):\n" +
+                    "- Genau 4 bis 6 Einträge, sortiert nach Bedeutung für das Geschäft des Anbieters.\n" +
+                    "- Jeder Eintrag ist eine konkrete, belegbare Fachkompetenz als kurzer Nominalausdruck (2-5 Wörter), " +
+                    "z. B. ein Fachgebiet, eine Technologie/Plattform, ein Standard oder eine Methode, die im Text vorkommt " +
+                    "(etwa \"SAP-S/4HANA-Migration\", \"IBM-i-Modernisierung\", \"Managed SOC\").\n" +
+                    "- Verboten sind allgemeine Werbe- und Haltungsfloskeln wie \"Beratung auf Augenhöhe\", \"maßgeschneiderte Lösungen\", " +
+                    "\"Kundenorientierung\", \"innovative Lösungen\", \"Qualität\", \"Erfahrung\" oder \"Teamarbeit\". " +
+                    "Eigenschaften der Zusammenarbeit sind keine Spezialisierung.\n" +
+                    "- Keine Dopplungen und keine Überschneidung mit \"categories\"; keine Adjektive wie \"umfassend\" oder \"professionell\"; " +
+                    "ähnliche Punkte zu einem einzigen, genaueren Eintrag zusammenfassen.\n" +
+                    "- Wenn der Text weniger als 4 echte Fachkompetenzen hergibt, lieber weniger Einträge als erfundene oder vage.";
 
                 started = DateTime.UtcNow;
                 ChatResult chat;
@@ -844,7 +855,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Jobs
                 var hasHeader = current.Exists && FirestoreApi.GetString(current.ToDictionary(), "headerImageUrl").Length > 0;
 
                 if (!hasHeader && _profileMedia.HeaderGenerationConfigured)
-                    await _profileMedia.GenerateHeaderAsync(context.ProviderId, context.JobId, ct);
+                    await _profileMedia.GenerateHeaderAsync(context.ProviderId, context.JobId, null, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -1023,7 +1034,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Jobs
                     StrList(root, "topics", 12, 80), StrList(root, "industries", 12, 80),
                     email, phone, address, hasSoftware, model,
                     shortDescription, headline, headquarters, foundedYear, employeeRange,
-                    StrList(root, "specialties", 20, 80), StrList(root, "categories", 10, 80));
+                    StrList(root, "specialties", 6, 60), StrList(root, "categories", 10, 80));
             }
             catch (JsonException)
             {

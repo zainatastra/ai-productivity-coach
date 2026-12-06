@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import ProviderEmbedBridge from "@/components/ProviderEmbedBridge";
 import { API_BASE_URL } from "@/services/api";
+import { trackView } from "@/services/trackView";
 import { useLanguage } from "@/services/LanguageContext";
 
 type PublicArticlePayload = {
@@ -321,6 +322,7 @@ export default function ProviderPostPage() {
         }
 
         setPayload(result);
+        trackView(slug, "post", result?.post?.id);
 
         // Existing approved snapshots may still be reached through an older
         // Firestore document-ID URL. Once the API resolves the post, move the
