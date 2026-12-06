@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Mail, Send } from "lucide-react";
+import ConfirmModal from "./ConfirmModal";
 import PerformanceDashboard from "./PerformanceDashboard";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -17,11 +18,12 @@ const TEXT = {
     monthly: "Monthly report email",
     monthlyHelp: "On the first days of each month, every company with a live profile receives last month's report as a PDF, in its platform's branding. Each company gets it once per month.",
     on: "On", off: "Off", lastRun: "Last run", never: "Not run yet",
-    runNow: "Send last month's reports now", running: "Sending…", runConfirm: "Send last month's report to every company that has not received it yet?",
+    runNow: "Send last month's reports now", running: "Sending…",
+    runTitle: "Send all monthly reports now?", runConfirm: "Last month's report will be sent to every company that has not received it yet. Each company gets it only once.", runButton: "Send reports", cancel: "Cancel",
     ran: (r: any) => `Done: ${r.sent} sent, ${r.skipped} skipped, ${r.failed} failed.`,
     company: "Company", pick: "Choose a company", noLive: "no live profile yet",
     sendCompany: "Send last month's report to this company", sendTest: "Send me a test", sending: "Sending…",
-    confirmCompany: "Send last month's report to all contacts of this company?",
+    companyTitle: "Send this report to the company?", confirmCompany: "Last month's report will be emailed to all active contacts of this company.", companyButton: "Send report",
     sentCompany: (n: number) => `Sent to ${n} contact${n === 1 ? "" : "s"}.`, sentTest: "Test sent to your own email address.",
     failed: "That did not work. Please try again.", noContacts: "This company has no active contact yet.", noMail: "Email sending is not set up.",
     mondayNote: "Visits are counted for EY ERIC pages. MIDRANGE pages are not counted yet; leads and bookings are always complete.",
@@ -32,11 +34,12 @@ const TEXT = {
     monthly: "Monatliche Berichts-E-Mail",
     monthlyHelp: "In den ersten Tagen jedes Monats erhält jedes Unternehmen mit Live-Profil den Bericht des Vormonats als PDF im Branding seiner Plattform. Jedes Unternehmen erhält ihn nur einmal pro Monat.",
     on: "An", off: "Aus", lastRun: "Letzter Lauf", never: "Noch nicht gelaufen",
-    runNow: "Berichte des Vormonats jetzt senden", running: "Wird gesendet…", runConfirm: "Den Bericht des Vormonats an jedes Unternehmen senden, das ihn noch nicht erhalten hat?",
+    runNow: "Berichte des Vormonats jetzt senden", running: "Wird gesendet…",
+    runTitle: "Alle Monatsberichte jetzt senden?", runConfirm: "Der Bericht des Vormonats wird an jedes Unternehmen gesendet, das ihn noch nicht erhalten hat. Jedes Unternehmen erhält ihn nur einmal.", runButton: "Berichte senden", cancel: "Abbrechen",
     ran: (r: any) => `Fertig: ${r.sent} gesendet, ${r.skipped} übersprungen, ${r.failed} fehlgeschlagen.`,
     company: "Unternehmen", pick: "Unternehmen wählen", noLive: "noch kein Live-Profil",
     sendCompany: "Bericht des Vormonats an dieses Unternehmen senden", sendTest: "Test an mich senden", sending: "Wird gesendet…",
-    confirmCompany: "Den Bericht des Vormonats an alle Kontakte dieses Unternehmens senden?",
+    companyTitle: "Diesen Bericht an das Unternehmen senden?", confirmCompany: "Der Bericht des Vormonats wird per E-Mail an alle aktiven Kontakte dieses Unternehmens gesendet.", companyButton: "Bericht senden",
     sentCompany: (n: number) => `An ${n} Kontakt${n === 1 ? "" : "e"} gesendet.`, sentTest: "Test an Ihre eigene E-Mail-Adresse gesendet.",
     failed: "Das hat nicht geklappt. Bitte versuchen Sie es erneut.", noContacts: "Dieses Unternehmen hat noch keinen aktiven Kontakt.", noMail: "Der E-Mail-Versand ist nicht eingerichtet.",
     mondayNote: "Besuche werden für EY-ERIC-Seiten gezählt. MIDRANGE-Seiten werden noch nicht gezählt; Leads und Buchungen sind immer vollständig.",
@@ -57,6 +60,7 @@ export default function PerformanceAdminPanel({
   const [providerId, setProviderId] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirm, setConfirm] = useState<"run" | "company" | null>(null);
 
   // The parent may hand over a new function on every render; a ref keeps it from restarting the loading.
   const apiRef = useRef(api);
@@ -92,7 +96,7 @@ export default function PerformanceAdminPanel({
   };
 
   const runNow = async () => {
-    if (!window.confirm(t.runConfirm)) return;
+    setConfirm(null);
     setBusy("run");
     setMessage(null);
     const res = await api("/api/ai/analytics/run-now", { method: "POST" });
@@ -102,7 +106,7 @@ export default function PerformanceAdminPanel({
   };
 
   const send = async (test: boolean) => {
-    if (!test && !window.confirm(t.confirmCompany)) return;
+    setConfirm(null);
     setBusy(test ? "test" : "company");
     setMessage(null);
     const res = await api(`/api/ai/analytics/providers/${encodeURIComponent(providerId)}/send`, { method: "POST", body: JSON.stringify({ test }) });
@@ -139,7 +143,7 @@ export default function PerformanceAdminPanel({
               <span className="pa-knob" />
               <span className="pa-switch-text">{enabled ? t.on : t.off}</span>
             </button>
-            <button type="button" className="pa-btn ghost" onClick={runNow} disabled={busy !== ""}>
+            <button type="button" className="pa-btn ghost" onClick={() => setConfirm("run")} disabled={busy !== ""}>
               {busy === "run" ? <Loader2 size={14} className="pa-spin" /> : <Send size={14} />} <span>{busy === "run" ? t.running : t.runNow}</span>
             </button>
           </div>
@@ -161,7 +165,7 @@ export default function PerformanceAdminPanel({
             <button type="button" className="pa-btn ghost" onClick={() => send(true)} disabled={!providerId || busy !== ""}>
               {busy === "test" ? <Loader2 size={14} className="pa-spin" /> : <Mail size={14} />} <span>{busy === "test" ? t.sending : t.sendTest}</span>
             </button>
-            <button type="button" className="pa-btn" onClick={() => send(false)} disabled={!providerId || busy !== ""}>
+            <button type="button" className="pa-btn" onClick={() => setConfirm("company")} disabled={!providerId || busy !== ""}>
               {busy === "company" ? <Loader2 size={14} className="pa-spin" /> : <Send size={14} />} <span>{busy === "company" ? t.sending : t.sendCompany}</span>
             </button>
           </div>
@@ -169,6 +173,18 @@ export default function PerformanceAdminPanel({
         {message && <div className={`pa-msg ${message.ok ? "ok" : "bad"}`} role="status">{message.text}</div>}
         <p className="pa-meta" style={{ marginTop: 10 }}>{t.mondayNote}</p>
       </div>
+
+      <ConfirmModal
+        open={confirm !== null}
+        tone="info"
+        icon={<Send size={19} />}
+        title={confirm === "run" ? t.runTitle : t.companyTitle}
+        text={confirm === "run" ? t.runConfirm : t.confirmCompany}
+        confirmLabel={confirm === "run" ? t.runButton : t.companyButton}
+        cancelLabel={t.cancel}
+        onConfirm={() => (confirm === "run" ? void runNow() : void send(false))}
+        onCancel={() => setConfirm(null)}
+      />
 
       {providerId && <PerformanceDashboard key={providerId} providerId={providerId} lang={lang} mode="admin" getToken={getToken} />}
     </div>
