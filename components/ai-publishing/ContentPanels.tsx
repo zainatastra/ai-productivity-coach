@@ -12,6 +12,7 @@ import { EditPanel, RevisionPanel, ComparePanel, type DraftDoc } from "./DraftWo
 import { ReviewTab, STATUS_TONE, statusLabel } from "./ReviewPanels";
 import { PiecePricing } from "./BookingPanels";
 import { rt, type RKey } from "./reviewText";
+import { leaveOptions, useConfirm } from "./ConfirmModal";
 import {
   CONTENT_ERRORS, CONTENT_TYPES, ERRORS, EXTRA_ERRORS, GATE_REASONS, GATE_STATES, Lang,
   QUALITY_CHECKS, QUALITY_STATES, TEXT, tr,
@@ -804,8 +805,9 @@ function DocumentViewer(props: {
   const [dirty, setDirty] = useState(false);
 
   // Leaving a tab with typed-in changes asks first, so nothing is lost by accident.
-  const guard = (action: () => void) => {
-    if (dirty && !window.confirm(t("editLeaveConfirm"))) return;
+  const { ask, dialog } = useConfirm();
+  const guard = async (action: () => void) => {
+    if (dirty && !(await ask(leaveOptions(lang)))) return;
     if (dirty) setDirty(false);
     action();
   };
@@ -819,6 +821,7 @@ function DocumentViewer(props: {
 
   return (
     <>
+      {dialog}
       <button className="aip-back" onClick={() => guard(props.onBack)}><ArrowLeft size={14} /> <span>{t("closeDoc")}</span></button>
 
       <div className="aip-card aip-focus-target" id="aip-doc-head">

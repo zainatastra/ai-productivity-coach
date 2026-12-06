@@ -5,10 +5,11 @@ import { getAuth, onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { ArrowLeft, Check, CheckCircle2, FileText, BookOpen, Pencil, Video, Loader2, LogOut, MessageSquare, Send, Sparkles } from "lucide-react";
 import { publisherApp } from "@/services/firebase";
 import { API_BASE_URL } from "@/services/api";
-import { CONTENT_ERRORS, CONTENT_TYPES, ERRORS, EXTRA_ERRORS, Lang, TEXT, tr } from "./aiPublishingText";
+import { CONTENT_ERRORS, CONTENT_TYPES, ERRORS, EXTRA_ERRORS, Lang, tr } from "./aiPublishingText";
 import { EditPanel } from "./DraftWorkspace";
 import { AIP_CSS } from "./aipStyles";
 import { BookingForm } from "./BookingPanels";
+import { leaveOptions, useConfirm } from "./ConfirmModal";
 import { PPV_CSS, ProfileAbout, ProfileHero, type ProfileData } from "./ProfilePreviewPage";
 import { RT, rt, type RKey } from "./reviewText";
 
@@ -64,6 +65,7 @@ export default function CompanyReview() {
 
   const [lang, setLang] = useState<Lang>("de");
   const t = (key: RKey, vars?: Record<string, string | number>) => rt(key, lang, vars);
+  const { ask, dialog } = useConfirm();
 
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -191,8 +193,8 @@ export default function CompanyReview() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
-  const back = () => {
-    if (editDirty && !window.confirm(TEXT.editLeaveConfirm[lang])) return;
+  const back = async () => {
+    if (editDirty && !(await ask(leaveOptions(lang)))) return;
     setEditing(false);
     setEditDirty(false);
     openId.current = null;
@@ -293,6 +295,7 @@ export default function CompanyReview() {
       </header>
       {user && !compact && <div className="cr-meta">{t("c_signedAs")} {user.email}</div>}
       {children}
+      {dialog}
     </div>
   );
 
@@ -350,8 +353,8 @@ export default function CompanyReview() {
                 <EditPanel lang={lang} doc={detail} api={api} locked={false} savePath={`/api/ai/company/contents/${detail.id}`}
                   onDirty={setEditDirty}
                   onSaved={() => { setEditDirty(false); void loadDetail(detail.id); void loadList(); }} />
-                <button className="cr-btn ghost" style={{ marginTop: 12 }} onClick={() => {
-                  if (editDirty && !window.confirm(TEXT.editLeaveConfirm[lang])) return;
+                <button className="cr-btn ghost" style={{ marginTop: 12 }} onClick={async () => {
+                  if (editDirty && !(await ask(leaveOptions(lang)))) return;
                   setEditDirty(false);
                   setEditing(false);
                 }}><span>{t("ce_close")}</span></button>

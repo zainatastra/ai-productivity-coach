@@ -3,7 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import { generateProductivity, compareIndustry, generateTitle, saveConversation, analyzeActivityWorkflow } from "@/services/api";
 import { useLanguage } from "@/services/LanguageContext";
-
+import { Info } from "lucide-react";
+import { useConfirm } from "@/components/ai-publishing/ConfirmModal";
 interface Props {
   response: any;
   setResponse: (v: any) => void;
@@ -329,6 +330,11 @@ export default function ProductivitySection({
   onConversationSaved,
   isEmbedMode = false,
 }: Props) {
+  const { ask, dialog } = useConfirm();
+  const notice = (title: string, text: string) => ({
+    title, text, confirmLabel: "OK", tone: "info" as const, noticeOnly: true,
+    icon: <Info size={19} />,
+  });
   const [isSubmitting, setIsSubmitting]   = useState(false);
   const [typedContent, setTypedContent]   = useState("");
   const [isFlipping,   setIsFlipping]     = useState(false);
@@ -442,7 +448,10 @@ export default function ProductivitySection({
 
   /* ── generate ── */
   const handleGenerate = async () => {
-    if (!industryData || !descriptionData) { alert("Please fill in all fields."); return; }
+    if (!industryData || !descriptionData) {
+      void ask(notice(language === "de" ? "Bitte alle Felder ausfüllen" : "Please fill in all fields", language === "de" ? "Bitte füllen Sie Branche und Beschreibung aus." : "Please fill in the industry and the description."));
+      return;
+    }
     if (isSubmitting) return;
     try {
       setIsSubmitting(true);
@@ -590,11 +599,12 @@ export default function ProductivitySection({
     );
 
     if (!hasAnyContext) {
-      alert(
+      void ask(notice(
+        language === "de" ? "Mehr Angaben nötig" : "A little more detail needed",
         language === "de"
           ? "Bitte beschreiben Sie mindestens eine Aktivität oder wählen Sie Tools aus."
           : "Please describe at least one activity or select some tools first."
-      );
+      ));
       return;
     }
 
@@ -657,11 +667,12 @@ export default function ProductivitySection({
       }
     } catch (err) {
       console.error("❌ Workflow analysis error:", err);
-      alert(
+      void ask(notice(
+        language === "de" ? "Analyse nicht möglich" : "Analysis not possible",
         language === "de"
           ? "Die Workflow-Analyse konnte nicht erstellt werden."
           : "Unable to generate workflow analysis right now."
-      );
+      ));
     } finally {
       setWorkflowLoading(false);
     }
@@ -724,6 +735,7 @@ export default function ProductivitySection({
 
   return (
     <>
+      {dialog}
       <style>{`
         @keyframes ps-fadein { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
         @keyframes ps-shimmer { 0%,100% { opacity:0.6; } 50% { opacity:1; } }

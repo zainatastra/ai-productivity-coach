@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { AlertTriangle } from "lucide-react";
+import { TEXT } from "./aiPublishingText";
 
 type Tone = "info" | "success" | "warning" | "danger";
 
@@ -9,8 +11,62 @@ type Tone = "info" | "success" | "warning" | "danger";
  * The same consent dialog the rest of the admin uses (blurred backdrop, rounded card, icon, two buttons),
  * instead of the browser's own alert. Escape or a click outside cancels.
  */
+export type AskOptions = {
+  title: string;
+  text: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  tone?: Tone;
+  icon?: ReactNode;
+  /** A notice only has one button (OK), like a browser alert. */
+  noticeOnly?: boolean;
+};
+
+/**
+ * Replaces window.confirm / window.alert: `const ok = await ask({...})` resolves true on confirm and false on cancel.
+ * Render the returned `dialog` once in the component.
+ */
+export function useConfirm() {
+  // The text stays in place after closing so it does not vanish while the dialog fades out.
+  const [options, setOptions] = useState<AskOptions | null>(null);
+  const [open, setOpen] = useState(false);
+  const resolver = useRef<((value: boolean) => void) | null>(null);
+
+  const finish = useCallback((value: boolean) => {
+    resolver.current?.(value);
+    resolver.current = null;
+    setOpen(false);
+  }, []);
+
+  const ask = useCallback((next: AskOptions) => new Promise<boolean>((resolve) => {
+    resolver.current?.(false);
+    resolver.current = resolve;
+    setOptions(next);
+    setOpen(true);
+  }), []);
+
+  const shown = options;
+
+  const dialog = (
+    <ConfirmModal
+      open={open}
+      title={shown?.title ?? ""}
+      text={shown?.text ?? ""}
+      confirmLabel={shown?.confirmLabel ?? "OK"}
+      cancelLabel={shown?.cancelLabel ?? "Cancel"}
+      tone={shown?.tone}
+      icon={shown?.icon}
+      hideCancel={shown?.noticeOnly}
+      onConfirm={() => finish(true)}
+      onCancel={() => finish(false)}
+    />
+  );
+
+  return { ask, dialog };
+}
+
 export default function ConfirmModal({
-  open, title, text, confirmLabel, cancelLabel, tone = "info", icon, busy = false, onConfirm, onCancel,
+  open, title, text, confirmLabel, cancelLabel, tone = "info", icon, busy = false, hideCancel = false, onConfirm, onCancel,
 }: {
   open: boolean;
   title: string;
@@ -20,6 +76,7 @@ export default function ConfirmModal({
   tone?: Tone;
   icon?: ReactNode;
   busy?: boolean;
+  hideCancel?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -59,7 +116,7 @@ export default function ConfirmModal({
             <h3 id="cm-title" className="cm-title">{title}</h3>
             <p id="cm-text" className="cm-text">{text}</p>
             <div className="cm-actions">
-              <button type="button" className="cm-cancel" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
+              {!hideCancel && <button type="button" className="cm-cancel" onClick={onCancel} disabled={busy}>{cancelLabel}</button>}
               <button ref={confirmRef} type="button" className={`cm-submit ${tone}`} onClick={onConfirm} disabled={busy}>{confirmLabel}</button>
             </div>
           </motion.div>
@@ -90,3 +147,15 @@ const CSS = `
 .cm-submit:focus-visible, .cm-cancel:focus-visible { outline:2px solid #0ea5e9; outline-offset:2px; }
 .cm-submit:disabled, .cm-cancel:disabled { opacity:.48; cursor:not-allowed; }
 `;
+
+/** The "you have unsaved changes" question, in the user's language. */
+export function leaveOptions(lang: "de" | "en"): AskOptions {
+  return {
+    title: TEXT.editLeaveTitle[lang],
+    text: TEXT.editLeaveConfirm[lang],
+    confirmLabel: TEXT.editLeaveButton[lang],
+    cancelLabel: TEXT.editLeaveStay[lang],
+    tone: "warning",
+    icon: <AlertTriangle size={19} />,
+  };
+}

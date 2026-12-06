@@ -63,6 +63,7 @@ import { publisherApp } from "@/services/firebase";
 import { API_BASE_URL } from "@/services/api";
 import { upload } from "@vercel/blob/client";
 import PublisherPerformance from "@/components/ai-publishing/PublisherPerformance";
+import { useConfirm } from "@/components/ai-publishing/ConfirmModal";
 
 type PublisherMenu =
   | "overview"
@@ -985,6 +986,7 @@ function PostRichTextEditor({
 
 export default function PublisherDashboard() {
   const auth = getAuth(publisherApp);
+  const { ask, dialog } = useConfirm();
   const router = useRouter();
 
   const [access, setAccess] = useState<AccessInfo | null>(null);
@@ -1561,7 +1563,11 @@ export default function PublisherDashboard() {
       return;
     }
 
-    if (!window.confirm(`Remove the company ${kind}?`)) return;
+    if (!(await ask({
+      title: `Remove the company ${kind}?`,
+      text: `The current ${kind} will be removed from your company profile. You can upload a new one at any time.`,
+      confirmLabel: "Remove", cancelLabel: "Cancel", tone: "danger", icon: <Trash2 size={19} />,
+    }))) return;
 
     try {
       setCompanyMediaUploading(kind);
@@ -1663,7 +1669,11 @@ export default function PublisherDashboard() {
       return;
     }
 
-    if (!window.confirm(`Remove the attached ${config.media.label.toLowerCase()}?`)) return;
+    if (!(await ask({
+      title: `Remove the attached ${config.media.label.toLowerCase()}?`,
+      text: "It will be removed from this entry. You can attach a new one at any time.",
+      confirmLabel: "Remove", cancelLabel: "Cancel", tone: "danger", icon: <Trash2 size={19} />,
+    }))) return;
 
     try {
       setResourceMediaUploading(true);
@@ -3094,7 +3104,11 @@ export default function PublisherDashboard() {
       return;
     }
 
-    const confirmed = window.confirm(`Delete this ${config.singular.toLowerCase()} draft?`);
+    const confirmed = await ask({
+      title: `Delete this ${config.singular.toLowerCase()} draft?`,
+      text: "The draft will be deleted and cannot be restored.",
+      confirmLabel: "Delete", cancelLabel: "Cancel", tone: "danger", icon: <Trash2 size={19} />,
+    });
     if (!confirmed) return;
 
     try {
@@ -6164,6 +6178,7 @@ export default function PublisherDashboard() {
         }
       `}</style>
 
+      {dialog}
       <div className="pub-root">
         <AnimatePresence>
           {mobileSidebarOpen && (

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Globe, Loader2, Mail, RotateCcw, Save, Send } from "lucide-react";
-import { CONTENT_ERRORS, ERRORS, EXTRA_ERRORS, Lang, TEXT, tr } from "./aiPublishingText";
+import { CONTENT_ERRORS, ERRORS, EXTRA_ERRORS, Lang, tr } from "./aiPublishingText";
+import { leaveOptions, useConfirm } from "./ConfirmModal";
 import { rt, type RKey } from "./reviewText";
 import type { Api } from "./DraftWorkspace";
 
@@ -40,6 +41,7 @@ const errorOf = (res: { status: number; code?: string }, lang: Lang) => {
 
 export default function EmailSettingsPanel({ lang, api, standalone = false }: { lang: Lang; api: Api; standalone?: boolean }) {
   const t = (key: RKey) => rt(key, lang);
+  const { ask, dialog } = useConfirm();
 
   const [open, setOpen] = useState(standalone);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -202,6 +204,7 @@ export default function EmailSettingsPanel({ lang, api, standalone = false }: { 
 
   return (
     <div className="aip-card">
+      {dialog}
       <div className="aip-card-head">
         <div>
           <h3 className="aip-h3"><Mail size={16} /> <span>{t("es_title")}</span></h3>
@@ -309,7 +312,7 @@ export default function EmailSettingsPanel({ lang, api, standalone = false }: { 
             <div className="aip-tabs" style={{ margin: 0 }} role="tablist">
               {settings.kinds.map((k) => (
                 <button key={k.kind} role="tab" aria-selected={kind === k.kind} className={`aip-tab ${kind === k.kind ? "on" : ""}`}
-                  onClick={() => { if (!dirty || window.confirm(TEXT.editLeaveConfirm[lang])) setKind(k.kind); }}>
+                  onClick={async () => { if (!dirty || await ask(leaveOptions(lang))) setKind(k.kind); }}>
                   <span>{t(`es_kind_${k.kind}` as RKey)}</span>
                 </button>
               ))}
@@ -317,7 +320,7 @@ export default function EmailSettingsPanel({ lang, api, standalone = false }: { 
             <div className="aip-tabs" style={{ margin: 0 }} role="tablist">
               {(["de", "en"] as const).map((l) => (
                 <button key={l} role="tab" aria-selected={tplLang === l} className={`aip-tab ${tplLang === l ? "on" : ""}`}
-                  onClick={() => { if (!dirty || window.confirm(TEXT.editLeaveConfirm[lang])) setTplLang(l); }}>
+                  onClick={async () => { if (!dirty || await ask(leaveOptions(lang))) setTplLang(l); }}>
                   <span>{l.toUpperCase()}</span>
                 </button>
               ))}
