@@ -1,0 +1,324 @@
+/* =============================================================
+   MIDRANGE UI Polish
+   Loads after the theme, the child theme and Additional CSS.
+   Add new rules in the matching section below.
+   ============================================================= */
+
+/* -------------------------------------------------------------
+   1. Fixes for invalid declarations in the existing CSS
+   (the browser was silently ignoring these lines)
+   ------------------------------------------------------------- */
+
+/* "padding: 10px 20px 10p" and "... 11" had no unit, so they were dropped */
+.freigabe-btn {
+  padding: 10px 20px 11px;
+}
+
+/* "padding: 11px 22px 11" had no unit, so it was dropped */
+.tab-btn {
+  padding: 11px 22px;
+}
+
+/* Child theme: an empty "font-family:" swallowed the next line (font-size) */
+.events-category-des {
+  font-size: 16px;
+  font-family: inherit;
+}
+
+/* -------------------------------------------------------------
+   2. Global polish
+   ------------------------------------------------------------- */
+
+/* Smoother text rendering everywhere */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Clear, consistent keyboard focus (accessibility) */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--c-red, #b4001d);
+  outline-offset: 2px;
+}
+
+/* Respect people who prefer less motion (stops the logo slider and hover lifts) */
+@media (prefers-reduced-motion: reduce) {
+  .apt-track { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}
+
+/* -------------------------------------------------------------
+   3. Login page (/login-2/) - PMPro login form
+   Scoped to .pmpro_login_wrap so nothing else is affected.
+   ------------------------------------------------------------- */
+
+/* Soft page background so the white card stands out */
+body:has(.pmpro_login_wrap) .main-wrap,
+body:has(.pmpro_login_wrap) .main {
+  background: linear-gradient(180deg, #faf6f7 0%, #ffffff 380px);
+}
+
+/* Centered card instead of a full-width box */
+.pmpro_login_wrap {
+  max-width: 460px;
+  margin: 56px auto 88px;
+  padding: 0 16px;
+}
+
+.pmpro_login_wrap .pmpro_card {
+  position: relative;
+  background: #fff;
+  border: 1px solid var(--c-border, #e8e8e8);
+  border-radius: 16px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .09);
+  overflow: hidden;
+  margin: 0;
+}
+
+/* Brand accent line on top */
+.pmpro_login_wrap .pmpro_card::before {
+  content: "";
+  display: block;
+  height: 4px;
+  background: linear-gradient(90deg, #b4001d, #e0334d);
+}
+
+/* Heading + short helper line */
+.pmpro_login_wrap .pmpro_card_title {
+  margin: 0;
+  padding: 36px 40px 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.3px;
+  color: var(--c-text, #1a1a1a);
+}
+
+.pmpro_login_wrap .pmpro_card_title::after {
+  content: "Melden Sie sich an, um Ihr Anbieterprofil zu verwalten.";
+  display: block;
+  margin-top: 8px;
+  font-size: .95rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.5;
+  color: var(--c-text-muted, #777);
+}
+
+.pmpro_login_wrap .pmpro_card_content {
+  padding: 28px 40px 36px;
+}
+
+/* Fields */
+.pmpro_login_wrap .pmpro_form_field {
+  margin-bottom: 20px;
+}
+
+.pmpro_login_wrap .pmpro_form_label,
+.pmpro_login_wrap label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text, #1a1a1a);
+}
+
+.pmpro_login_wrap input[type="text"],
+.pmpro_login_wrap input[type="email"],
+.pmpro_login_wrap input[type="password"] {
+  width: 100%;
+  height: 50px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  font-size: 16px;
+  color: var(--c-text, #1a1a1a);
+  background: var(--c-bg-subtle, #f9f9f9);
+  border: 1px solid var(--c-border-mid, #d8d8d8);
+  border-radius: 10px;
+  box-shadow: none;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+
+.pmpro_login_wrap input[type="text"]:hover,
+.pmpro_login_wrap input[type="email"]:hover,
+.pmpro_login_wrap input[type="password"]:hover {
+  border-color: #bdbdbd;
+}
+
+.pmpro_login_wrap input[type="text"]:focus,
+.pmpro_login_wrap input[type="email"]:focus,
+.pmpro_login_wrap input[type="password"]:focus {
+  outline: none;
+  background: #fff;
+  border-color: var(--c-red, #b4001d);
+  box-shadow: 0 0 0 4px rgba(180, 0, 29, .12);
+}
+
+/* "Passwort anzeigen" toggle: small and tidy next to the label */
+.pmpro_login_wrap .pmpro_form_field-password .pmpro_form_label,
+.pmpro_login_wrap .pmpro_form_field-password > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pmpro_login_wrap [class*="password-toggle"],
+.pmpro_login_wrap [class*="toggle-password"] {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-red, #b4001d);
+  cursor: pointer;
+  transition: color .18s ease;
+}
+
+.pmpro_login_wrap [class*="password-toggle"]:hover,
+.pmpro_login_wrap [class*="toggle-password"]:hover {
+  color: var(--c-red-dark, #8f0000);
+}
+
+/* "Angemeldet bleiben" checkbox */
+.pmpro_login_wrap input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0 8px 0 0;
+  vertical-align: -3px;
+  accent-color: var(--c-red, #b4001d);
+  cursor: pointer;
+}
+
+.pmpro_login_wrap .pmpro_form_field-checkbox label,
+.pmpro_login_wrap .pmpro_form_field-checkbox {
+  display: flex;
+  align-items: center;
+  margin-bottom: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--c-text-mid, #444);
+  cursor: pointer;
+}
+
+/* Submit button */
+.pmpro_login_wrap input[type="submit"],
+.pmpro_login_wrap .pmpro_btn-submit,
+.pmpro_login_wrap button[type="submit"] {
+  width: 100%;
+  height: 52px;
+  margin-top: 8px;
+  padding: 0 24px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  color: #fff;
+  background: var(--c-red, #b4001d);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(180, 0, 29, .25);
+  transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+
+.pmpro_login_wrap input[type="submit"]:hover,
+.pmpro_login_wrap .pmpro_btn-submit:hover,
+.pmpro_login_wrap button[type="submit"]:hover {
+  background: var(--c-red-dark, #8f0000);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(180, 0, 29, .3);
+}
+
+.pmpro_login_wrap input[type="submit"]:active,
+.pmpro_login_wrap .pmpro_btn-submit:active {
+  transform: translateY(0);
+  box-shadow: 0 3px 8px rgba(180, 0, 29, .25);
+}
+
+/* "Passwort vergessen?" strip: centered link, no grey bar */
+.pmpro_login_wrap .pmpro_card_actions {
+  padding: 0 40px 32px;
+  background: transparent;
+  border: 0;
+  text-align: center;
+  font-size: 14px;
+}
+
+.pmpro_login_wrap .pmpro_card_actions a {
+  color: var(--c-text-muted, #777);
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color .18s ease, border-color .18s ease;
+}
+
+.pmpro_login_wrap .pmpro_card_actions a:hover {
+  color: var(--c-red, #b4001d);
+  border-bottom-color: currentColor;
+}
+
+/* Error / message boxes */
+.pmpro_login_wrap .pmpro_message {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+
+/* Phones */
+@media (max-width: 520px) {
+  .pmpro_login_wrap { margin: 24px auto 48px; padding: 0 12px; }
+  .pmpro_login_wrap .pmpro_card_title { padding: 28px 22px 0; font-size: 1.5rem; }
+  .pmpro_login_wrap .pmpro_card_content { padding: 22px 22px 28px; }
+  .pmpro_login_wrap .pmpro_card_actions { padding: 0 22px 26px; }
+}
+
+/* -------------------------------------------------------------
+   3b. Login page: force centering + pill shapes (like EY ERIC)
+   ------------------------------------------------------------- */
+
+/* The theme left-aligned the wrapper, so force it to the middle */
+.pmpro_login_wrap {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 480px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  float: none !important;
+  align-self: center;
+}
+
+/* If the parent is a flex row, let the wrapper sit in the middle of it */
+body:has(.pmpro_login_wrap) .post-content,
+body:has(.pmpro_login_wrap) .the-post-content,
+body:has(.pmpro_login_wrap) .entry-content,
+body:has(.pmpro_login_wrap) .pmpro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Pill-shaped fields and button */
+.pmpro_login_wrap input[type="text"],
+.pmpro_login_wrap input[type="email"],
+.pmpro_login_wrap input[type="password"] {
+  border-radius: 999px;
+  padding: 0 24px;
+}
+
+.pmpro_login_wrap input[type="submit"],
+.pmpro_login_wrap .pmpro_btn-submit,
+.pmpro_login_wrap button[type="submit"] {
+  border-radius: 999px;
+}
+
+/* Softer, rounder card to match the pills */
+.pmpro_login_wrap .pmpro_card {
+  border-radius: 28px;
+}
+
+/* Rounded checkbox */
+.pmpro_login_wrap input[type="checkbox"] {
+  border-radius: 6px;
+}
