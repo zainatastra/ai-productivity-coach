@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MIDRANGE UI Polish
  * Description: Visual refinements for the MIDRANGE site. Loads its CSS from a GitHub repository, so design changes go live by pushing to GitHub. CSS only, no content or data changes. Deactivate to return to the old look.
- * Version: 0.3.1
+ * Version: 0.3.2
  * Author: AI Publishing
  * Text Domain: midrange-ui-polish
  */
@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('MRUP_VERSION', '0.3.1');
+define('MRUP_VERSION', '0.3.2');
 define('MRUP_DIR', plugin_dir_path(__FILE__));
 define('MRUP_OPT', 'mrup_settings');     // repo, branch, path, token, minutes
 define('MRUP_CSS', 'mrup_remote_css');   // last good CSS from GitHub
@@ -281,7 +281,7 @@ add_action('wp_footer', function () {
     if (!is_user_logged_in()) {
         return;
     }
-    $logout = wp_logout_url(home_url('/'));
+    $logout = add_query_arg('mrup_logout', '1', home_url('/'));
     ?>
     <script id="mrup-logout">
     (function () {
@@ -317,3 +317,19 @@ add_action('wp_footer', function () {
     </script>
     <?php
 }, 99);
+
+/**
+ * Logout handler for the header button. The standard WordPress logout link
+ * carries a one-time code that goes stale on cached pages, which showed the
+ * "Do you really want to log out?" screen. This link has no code and
+ * always works, then sends the visitor to the home page.
+ */
+add_action('init', function () {
+    if (!isset($_GET['mrup_logout']) || !is_user_logged_in()) {
+        return;
+    }
+    nocache_headers();
+    wp_logout(); // the child theme also redirects to the home page on logout
+    wp_safe_redirect(home_url('/'));
+    exit;
+}, 1);
