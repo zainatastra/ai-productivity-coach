@@ -597,7 +597,7 @@ body.single-anbieter .elementor-button:hover {
 }
 
 /* ---- Tabs: pills ---- */
-body.single-anbieter .anbieter-tab {
+html body .anbieter-tab {
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -614,19 +614,19 @@ body.single-anbieter .anbieter-tab {
   transition: background .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
 }
 
-body.single-anbieter .anbieter-tab:hover {
+html body .anbieter-tab:hover {
   color: #b4001d !important;
   background: #fdf2f4 !important;
   transform: translateY(-1px);
 }
 
-body.single-anbieter .anbieter-tab.is-active {
+html body .anbieter-tab.is-active {
   color: #fff !important;
   background: #b4001d !important;
   box-shadow: 0 8px 18px rgba(180, 0, 29, .28);
 }
 
-body.single-anbieter .anbieter-tab.is-disabled {
+html body .anbieter-tab.is-disabled {
   color: #b5b5b5 !important;
   background: #f8f8f8 !important;
   opacity: .7;
@@ -645,5 +645,5 @@ body.single-anbieter [data-empty="true"] {
   body.single-anbieter .mrup-hero-wrap,
   body.single-anbieter img.mrup-hero { border-radius: 24px !important; }
   body.single-anbieter img.mrup-hero { max-height: 260px; }
-  body.single-anbieter .anbieter-tab { padding: 10px 16px !important; font-size: 11px !important; }
+  html body .anbieter-tab { padding: 10px 16px !important; font-size: 11px !important; }
 }
