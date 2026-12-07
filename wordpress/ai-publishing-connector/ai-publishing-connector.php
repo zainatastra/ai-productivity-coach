@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Publishing Connector
  * Description: Lets the AI Publishing connector authenticate to the REST API with a custom X-API-Key header instead of the Authorization header, so it works behind server-level Basic Auth protection. Generates its own secret key, independent of your WordPress login password. Built for the real MIDRANGE "Provider" structure already on this site (no new post types registered). Since 1.12.0 it also serves the private preview page /ai-vorschau/ for invited company contacts. Since 1.14.0 it serves the account screen /ai-einladung/ where an invited MIDRANGE contact creates their MIDRANGE account.
- * Version: 1.15.0
+ * Version: 1.16.0
  * Author: AI Publishing Engine
  */
 
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 
 define('AIPC_OPTION_KEY', 'aipc_api_key');
 define('AIPC_OPTION_USER_ID', 'aipc_auth_user_id');
-define('AIPC_VERSION', '1.15.0');
+define('AIPC_VERSION', '1.16.0');
 // Where the preview page asks for its content (change it on the settings page if the AI Publishing server moves).
 define('AIPC_DEFAULT_API', 'https://ai-productivity-coach-mlnn.onrender.com');
 
@@ -183,6 +183,50 @@ function aipc_sideload_image($url, $post_id, $existing_attachment_id = null)
 
     update_post_meta($id, '_aipc_source_url', $url);
     return $id;
+}
+
+/**
+ * Puts the piece's cover picture on the post (since 1.16.0): always as the featured image, and into the image field(s)
+ * the post type's ACF field group has (the whitepaper/webinar templates show those). A picture someone chose by hand
+ * is never replaced: only an empty field, or a picture this connector brought in earlier, is filled.
+ */
+function aipc_apply_cover_image($post_id, $post_type, $url)
+{
+    $url = esc_url_raw((string) $url);
+    if ($url === '') return;
+
+    $current = (int) get_post_thumbnail_id($post_id);
+    if (!$current || get_post_meta($current, '_aipc_source_url', true) !== '') {
+        $id = aipc_sideload_image($url, $post_id, $current ?: null);
+        if ($id) set_post_thumbnail($post_id, $id);
+    }
+
+    if (!function_exists('acf_get_field_groups') || !function_exists('acf_get_fields')) return;
+
+    $image_id = (int) get_post_thumbnail_id($post_id);
+    if (!$image_id) return;
+
+    $targets = [];
+    foreach (acf_get_field_groups(['post_type' => $post_type]) as $group) {
+        foreach ((array) acf_get_fields($group) as $field) {
+            if (isset($field['type'], $field['name']) && $field['type'] === 'image') {
+                $targets[] = $field['name'];
+            }
+        }
+    }
+
+    // Prefer fields that sound like a cover picture; otherwise the first image field.
+    $preferred = array_values(array_filter($targets, function ($name) {
+        return (bool) preg_match('/bild|image|titel|hero|cover|vorschau|thumb/i', $name);
+    }));
+    $names = $preferred ?: array_slice($targets, 0, 1);
+
+    foreach ($names as $name) {
+        $existing = (int) get_post_meta($post_id, $name, true);
+        if (!$existing || get_post_meta($existing, '_aipc_source_url', true) !== '') {
+            update_post_meta($post_id, $name, $image_id);
+        }
+    }
 }
 
 /**
@@ -398,6 +442,10 @@ add_action('rest_api_init', function () {
                 }
             } elseif ($post_type === 'webinar') {
                 aipc_set_meta($post_id, ['webinar_kurzbeschreibung' => $excerpt ?: $body_html]);
+            }
+
+            if (!empty($data['imageUrl'])) {
+                aipc_apply_cover_image($post_id, $post_type, $data['imageUrl']);
             }
 
             aipc_set_meta($post_id, [

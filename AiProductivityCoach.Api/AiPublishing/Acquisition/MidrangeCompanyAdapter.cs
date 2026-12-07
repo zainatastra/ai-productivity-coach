@@ -179,7 +179,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Acquisition
                     ["anbieterId"] = anbieterId,
                     ["title"] = title,
                     ["excerpt"] = FirestoreApi.GetString(data, "excerpt"),
-                    ["bodyHtml"] = bodyHtml
+                    ["bodyHtml"] = bodyHtml,
+                    ["imageUrl"] = FirestoreApi.GetString(data, "coverUrl")
                 };
 
                 if (contentType == ContentTypes.Whitepaper)

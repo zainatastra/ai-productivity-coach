@@ -21,6 +21,10 @@ not exist yet). The key shown in the plugin settings must be the same one the se
 - `includes/preview.php` – the preview page
 - `../backups/ai-publishing-connector-1.11.0.php` – the version that was live before the preview was added
 
+## 1.16.0: cover pictures on MIDRANGE pages
+
+The engine now sends each piece's cover picture (`imageUrl`). The connector sets it as the featured image and fills the image field of the post type's ACF field group (a picture someone chose by hand is never replaced). Upload this version instead of 1.15.0.
+
 ## 1.15.0: "Send to MIDRANGE" publishes the profile
 
 When the engine sends a profile with `publish: true`, the connector sets the `anbieter` post to *publish* and `anbieter_freigegeben` to `1`, so it appears under `/anbieter/` right away. Upload this version instead of 1.14.0.
