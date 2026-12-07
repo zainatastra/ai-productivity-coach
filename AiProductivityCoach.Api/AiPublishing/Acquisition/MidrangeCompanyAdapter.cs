@@ -205,7 +205,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Acquisition
                             WatermarkText: null,
                             DiagramImages: diagrams,
                             Restricted: true,
-                            AccentColor: BrandColorExtractor.ExtractAccentColor(logoBytes)), _logger);
+                            AccentColor: BrandColorExtractor.ExtractAccentColor(logoBytes),
+                            CoverImage: await PdfImage.TryFetchAsync(_httpClientFactory, FirestoreApi.GetString(data, "coverUrl"), _logger, ct)), _logger);
 
                         payload["pdfBase64"] = Convert.ToBase64String(pdfBytes);
                         payload["pdfFileName"] = $"{SlugifyFileName(title)}.pdf";

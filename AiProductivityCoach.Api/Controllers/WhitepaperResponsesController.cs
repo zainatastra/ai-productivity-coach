@@ -425,7 +425,8 @@ namespace AiProductivityCoach.Api.Controllers
                 WatermarkText: $"{recipientEmail} • {submittedAtUtc:yyyy-MM-dd HH:mm} UTC",
                 DiagramImages: diagrams,
                 Restricted: true,
-                AccentColor: BrandColorExtractor.ExtractAccentColor(logoBytes));
+                AccentColor: BrandColorExtractor.ExtractAccentColor(logoBytes),
+                CoverImage: await PdfImage.TryFetchAsync(_http, GetString(approvedWhitepaper, "imageUrl"), _logger, cancellationToken));
 
             return WhitepaperPdfService.Generate(request, _logger);
         }

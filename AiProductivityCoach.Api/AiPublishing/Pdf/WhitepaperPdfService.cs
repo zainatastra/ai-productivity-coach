@@ -22,7 +22,9 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
         /// </summary>
         string? AccentColor = null,
         /// <summary>The small label above the title on the cover ("WHITEPAPER" by default, "ARTICLE", "WEBINAR", ...).</summary>
-        string? DocumentLabel = null);
+        string? DocumentLabel = null,
+        /// <summary>The whitepaper's cover picture; shown on the cover page when present.</summary>
+        byte[]? CoverImage = null);
 
     /// <summary>
     /// Renders a whitepaper's already-generated HTML (from <see cref="AiPublishing.Content.HtmlRenderer"/>,
@@ -91,6 +93,9 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
                             body.Item().PaddingTop(10)
                                 .Text(request.WhitepaperTitle).FontSize(27).Bold().FontColor(Colors.Black).LineHeight(1.25f);
                             body.Item().PaddingTop(22).Width(70).LineHorizontal(2.5f).LineColor(accent);
+
+                            if (request.CoverImage is { Length: > 0 })
+                                body.Item().PaddingTop(30).Height(250).Image(request.CoverImage).FitArea();
                         });
                     });
 
@@ -300,5 +305,30 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
 
         private static bool IsValidHexColor(string? value) =>
             !string.IsNullOrWhiteSpace(value) && HexColorPattern.IsMatch(value);
+    }
+}
+
+namespace AiProductivityCoach.Api.AiPublishing.Pdf
+{
+    /// <summary>Fetches a picture for a PDF; a missing or broken picture is never an error, the PDF just goes without.</summary>
+    public static class PdfImage
+    {
+        public static async Task<byte[]?> TryFetchAsync(IHttpClientFactory http, string? url, ILogger? logger, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return null;
+
+            try
+            {
+                var client = http.CreateClient();
+                client.Timeout = TimeSpan.FromSeconds(25);
+                var bytes = await client.GetByteArrayAsync(uri, ct);
+                return bytes.Length is > 0 and < 12_000_000 ? bytes : null;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger?.LogWarning(ex, "[Pdf] Could not fetch the cover picture; the PDF gets none.");
+                return null;
+            }
+        }
     }
 }

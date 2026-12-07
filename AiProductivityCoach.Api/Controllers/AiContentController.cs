@@ -486,7 +486,8 @@ namespace AiProductivityCoach.Api.Controllers
                 WatermarkText: "ADMIN PREVIEW • NOT FOR DISTRIBUTION",
                 DiagramImages: diagrams,
                 Restricted: true,
-                AccentColor: BrandColorExtractor.ExtractAccentColor(logoBytes));
+                AccentColor: BrandColorExtractor.ExtractAccentColor(logoBytes),
+                CoverImage: await PdfImage.TryFetchAsync(_httpClientFactory, FirestoreApi.GetString(data, "coverUrl"), _logger, HttpContext.RequestAborted));
 
             var pdfBytes = WhitepaperPdfService.Generate(pdfRequest, _logger);
             var fileName = $"{FirestoreApi.GetString(data, "title")}.pdf".Replace(' ', '-');

@@ -7,7 +7,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
     /// <summary>Everything about one piece that is the same for every recipient: fetched once, rendered per recipient.</summary>
     public sealed record PreparedContentPdf(
         string CompanyName, string Title, string BodyHtml, string DocumentLabel,
-        byte[]? Logo, string Accent, IReadOnlyList<byte[]> Diagrams);
+        byte[]? Logo, string Accent, IReadOnlyList<byte[]> Diagrams, byte[]? Cover = null);
 
     /// <summary>
     /// Makes the PDF of any content piece (article, whitepaper or webinar) from the draft itself, in the
@@ -47,6 +47,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
                 }
             }
 
+            var cover = await PdfImage.TryFetchAsync(_http, FirestoreApi.GetString(content, "coverUrl"), _logger, ct);
+
             // Existing images only: preparing a PDF as a side effect must never order a new AI image.
             var diagrams = await _diagrams.GetOrGenerateAsync(contentId, ct, generateIfMissing: false);
 
@@ -57,7 +59,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
                 DocumentLabel(FirestoreApi.GetString(content, "type"), language),
                 logo,
                 BrandColorExtractor.ExtractAccentColor(logo),
-                diagrams);
+                diagrams,
+                cover);
         }
 
         public static byte[] Render(PreparedContentPdf prepared, string? watermark, ILogger? logger = null) =>
@@ -70,7 +73,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
                 Restricted: true,
                 DiagramImages: prepared.Diagrams,
                 AccentColor: prepared.Accent,
-                DocumentLabel: prepared.DocumentLabel), logger);
+                DocumentLabel: prepared.DocumentLabel,
+                CoverImage: prepared.Cover), logger);
 
         public static string DocumentLabel(string? type, string language)
         {

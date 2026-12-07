@@ -1,5 +1,6 @@
 using AiProductivityCoach.Api.AiPublishing.Content;
 using AiProductivityCoach.Api.AiPublishing.Domain;
+using AiProductivityCoach.Api.AiPublishing.Media;
 using AiProductivityCoach.Api.AiPublishing.Security;
 using AiProductivityCoach.Api.AiPublishing.Services;
 using Google.Cloud.Firestore;
@@ -36,6 +37,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Jobs
         private readonly ContentPlanService _plans;
         private readonly ContentGenerationService _generator;
         private readonly AiAuditService _audit;
+        private readonly MediaGenerationService _media;
         private readonly ILogger<GenerationJobHandler> _logger;
 
         public GenerationJobHandler(
@@ -43,13 +45,34 @@ namespace AiProductivityCoach.Api.AiPublishing.Jobs
             ContentPlanService plans,
             ContentGenerationService generator,
             AiAuditService audit,
+            MediaGenerationService media,
             ILogger<GenerationJobHandler> logger)
         {
+            _media = media;
             _firestore = firestore;
             _plans = plans;
             _generator = generator;
             _audit = audit;
             _logger = logger;
+        }
+
+        /// <summary>
+        /// Every new whitepaper gets an AI cover image (it is the picture on the provider page and on the PDF cover).
+        /// The image never decides whether the text counts as generated: a failure is only logged and the admin can retry.
+        /// </summary>
+        private async Task TryAddCoverImageAsync(JobContext context, string type, string contentId, int progress, CancellationToken ct)
+        {
+            if (!_media.IsConfigured) return;
+
+            try
+            {
+                await context.ReportAsync(progress, type, "running", "Titelbild wird erstellt");
+                await _media.GenerateAsync(contentId, null, context.CreatedBy, context.JobId, null, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "[Generation] The cover image for {ContentId} could not be created.", contentId);
+            }
         }
 
         public string Type => JobTypes.Generate;
@@ -143,6 +166,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Jobs
                             {
                                 ["type"] = type, ["version"] = result.Version, ["quality"] = result.QualityState, ["words"] = result.Words
                             });
+
+                        if (type == ContentTypes.Whitepaper) await TryAddCoverImageAsync(context, type, result.ContentId, progress, ct);
 
                         await context.ReportAsync(progress, type, "done", $"{result.Words} Wörter");
                     }
