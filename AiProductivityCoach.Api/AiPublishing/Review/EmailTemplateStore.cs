@@ -149,7 +149,10 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
             if (!string.IsNullOrWhiteSpace(platform))
                 settings.PlatformSenders.TryGetValue(platform.Trim().ToLowerInvariant(), out own);
 
-            var name = own is { Name.Length: > 0 } ? own.Name : settings.SenderName.Length > 0 ? settings.SenderName : DefaultSenderName;
+            // MIDRANGE mail never goes out under another platform's shared name (e.g. "EY ERIC"): its own default is "MIDRANGE".
+            var platformDefault = string.Equals(platform?.Trim(), Domain.Platforms.Midrange, StringComparison.OrdinalIgnoreCase) ? "MIDRANGE" : null;
+            var name = own is { Name.Length: > 0 } ? own.Name
+                : platformDefault ?? (settings.SenderName.Length > 0 ? settings.SenderName : DefaultSenderName);
             var address = own is { Address.Length: > 0 } ? own.Address : settings.SenderAddress.Length > 0 ? settings.SenderAddress : DefaultSenderAddress;
 
             return new ResolvedSender(name, address);

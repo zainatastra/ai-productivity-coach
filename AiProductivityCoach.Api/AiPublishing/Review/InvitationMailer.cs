@@ -385,17 +385,25 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
                 {
                     ["company"] = providerName, ["email"] = email, ["days"] = EmailTemplates.InviteDays.ToString(),
                     ["platform"] = PlatformLabel(platform)
-                }, link);
+                }, link, platform);
 
         public static string BuildReviewRequestHtml(string providerName, string contentTitle, string contentType, string link, string language) =>
             Body(EmailKinds.Review, language, EmailTemplates.Default(EmailKinds.Review, language),
                 new Dictionary<string, string> { ["company"] = providerName, ["title"] = contentTitle, ["type"] = TypeLabel(contentType, IsEnglish(language)) }, link);
 
         /// <summary>The subject and the complete HTML document for any template content.</summary>
+        /// <summary>Adds {brand} (the name the email speaks as) unless the caller set it.</summary>
+        private static IReadOnlyDictionary<string, string> WithBrand(IReadOnlyDictionary<string, string> values, string? platform)
+        {
+            if (values.ContainsKey("brand")) return values;
+            var copy = new Dictionary<string, string>(values) { ["brand"] = IsMidrange(platform) ? "MIDRANGE" : "AI-Productivity Coach" };
+            return copy;
+        }
+
         public static (string Subject, string Html) Render(
             string kind, string language, EmailContent content, IReadOnlyDictionary<string, string> values, string link,
             string? platform = null, IReadOnlyList<InviteDocument>? documents = null) =>
-            (OneLine(EmailTemplates.Fill(content.Subject, values)), Document(Body(kind, language, content, values, link, platform, documents)));
+            (OneLine(EmailTemplates.Fill(content.Subject, WithBrand(values, platform))), Document(Body(kind, language, content, values, link, platform, documents)));
 
         /// <summary>Wraps the email body in a complete HTML document that loads the website font.</summary>
         public static string Document(string body) => $@"<!DOCTYPE html>
@@ -424,6 +432,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Review
             string? platform = null, IReadOnlyList<InviteDocument>? documents = null)
         {
             var en = IsEnglish(language);
+            values = WithBrand(values, platform);
             string Encoded(string key) => WebUtility.HtmlEncode(values.GetValueOrDefault(key) ?? string.Empty);
 
             string cardTitle, cardSub;
