@@ -21,6 +21,10 @@ not exist yet). The key shown in the plugin settings must be the same one the se
 - `includes/preview.php` – the preview page
 - `../backups/ai-publishing-connector-1.11.0.php` – the version that was live before the preview was added
 
+## 1.14.0: existing company logins stay on MIDRANGE
+
+If the invited email already has a company login, the same screen asks for that password and the engine checks it (needs `Firebase:WebApiKey` on the server). Other account kinds still sign in on the platform. Upload this version instead of 1.13.0.
+
 ## 1.13.0: account screen for invited MIDRANGE contacts (`/ai-einladung/`)
 
 The invitation email for MIDRANGE links to `https://<midrange-site>/ai-einladung/?token=...`.

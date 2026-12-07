@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: AI Publishing Connector
- * Description: Lets the AI Publishing connector authenticate to the REST API with a custom X-API-Key header instead of the Authorization header, so it works behind server-level Basic Auth protection. Generates its own secret key, independent of your WordPress login password. Built for the real MIDRANGE "Provider" structure already on this site (no new post types registered). Since 1.12.0 it also serves the private preview page /ai-vorschau/ for invited company contacts. Since 1.13.0 it serves the account screen /ai-einladung/ where an invited MIDRANGE contact creates their MIDRANGE account.
- * Version: 1.13.0
+ * Description: Lets the AI Publishing connector authenticate to the REST API with a custom X-API-Key header instead of the Authorization header, so it works behind server-level Basic Auth protection. Generates its own secret key, independent of your WordPress login password. Built for the real MIDRANGE "Provider" structure already on this site (no new post types registered). Since 1.12.0 it also serves the private preview page /ai-vorschau/ for invited company contacts. Since 1.14.0 it serves the account screen /ai-einladung/ where an invited MIDRANGE contact creates their MIDRANGE account.
+ * Version: 1.14.0
  * Author: AI Publishing Engine
  */
 
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 
 define('AIPC_OPTION_KEY', 'aipc_api_key');
 define('AIPC_OPTION_USER_ID', 'aipc_auth_user_id');
-define('AIPC_VERSION', '1.13.0');
+define('AIPC_VERSION', '1.14.0');
 // Where the preview page asks for its content (change it on the settings page if the AI Publishing server moves).
 define('AIPC_DEFAULT_API', 'https://ai-productivity-coach-mlnn.onrender.com');
 
@@ -492,5 +492,5 @@ add_action('rest_api_init', function () {
 // The private MIDRANGE preview page (added in 1.12.0). Kept in its own file; nothing above depends on it.
 require_once __DIR__ . '/includes/preview.php';
 
-// The MIDRANGE account screen for invited company contacts (added in 1.13.0). Needs the preview file above for the API address helper.
+// The MIDRANGE account screen for invited company contacts (added in 1.14.0). Needs the preview file above for the API address helper.
 require_once __DIR__ . '/includes/invite.php';

@@ -51,6 +51,11 @@ function aipc_inv_t($key, $lang)
         'exists_title' => ['de' => 'Für diese E-Mail-Adresse gibt es bereits ein Konto', 'en' => 'An account already exists for this email address'],
         'exists_help'  => ['de' => 'Melden Sie sich mit Ihrem bestehenden Konto an, um die Einladung anzunehmen.', 'en' => 'Sign in with your existing account to accept the invitation.'],
         'exists_btn'   => ['de' => 'Anmelden und Einladung annehmen', 'en' => 'Sign in and accept the invitation'],
+        'ex_title'     => ['de' => 'Willkommen zurück', 'en' => 'Welcome back'],
+        'ex_intro'     => ['de' => 'Sie haben bereits ein Konto. Geben Sie Ihr Passwort ein, um die Einladung für %s anzunehmen.', 'en' => 'You already have an account. Enter your password to accept the invitation for %s.'],
+        'ex_submit'    => ['de' => 'Einladung annehmen', 'en' => 'Accept invitation'],
+        'err_wrong_pw' => ['de' => 'Das Passwort ist nicht korrekt.', 'en' => 'The password is not correct.'],
+        'forgot'       => ['de' => 'Passwort vergessen?', 'en' => 'Forgot your password?'],
         'wp_exists_title' => ['de' => 'Ihr Konto wurde erstellt', 'en' => 'Your account was created'],
         'wp_exists_help'  => ['de' => 'Für diese E-Mail-Adresse gibt es auf MIDRANGE bereits einen Zugang. Bitte melden Sie sich mit Ihren bisherigen MIDRANGE-Zugangsdaten an.', 'en' => 'This email address already has a MIDRANGE login. Please sign in with your existing MIDRANGE credentials.'],
         'no_profile_title' => ['de' => 'Ihr Konto wurde erstellt', 'en' => 'Your account was created'],
@@ -285,6 +290,37 @@ function aipc_inv_form($token, $info, $lang, $error = '', $name = '')
     return aipc_inv_wrap($h);
 }
 
+function aipc_inv_existing_form($token, $info, $lang, $error = '')
+{
+    $company = isset($info['providerName']) ? (string) $info['providerName'] : '';
+    $email   = isset($info['email']) ? (string) $info['email'] : '';
+
+    $h  = '<h1>' . esc_html(aipc_inv_t('ex_title', $lang)) . '</h1>';
+    $h .= '<p class="aipc-inv-intro">' . esc_html(sprintf(aipc_inv_t('ex_intro', $lang), $company !== '' ? $company : 'MIDRANGE')) . '</p>';
+    if ($error !== '') {
+        $h .= '<div class="aipc-inv-error" role="alert">' . esc_html($error) . '</div>';
+    }
+
+    $h .= '<form method="post" action="' . esc_url(home_url('/' . AIPC_INVITE_PATH . '/')) . '" autocomplete="on">';
+    $h .= wp_nonce_field('aipc_invite', '_aipc_nonce', true, false);
+    $h .= '<input type="hidden" name="token" value="' . esc_attr($token) . '">';
+    $h .= '<input type="hidden" name="existing" value="1">';
+    $h .= '<div class="aipc-inv-field"><label for="aipc-inv-email">' . esc_html(aipc_inv_t('email', $lang)) . '</label>'
+        . '<input id="aipc-inv-email" type="email" value="' . esc_attr($email) . '" readonly tabindex="-1"></div>';
+    $h .= '<div class="aipc-inv-field"><label for="aipc-inv-pw">' . esc_html(aipc_inv_t('password', $lang)) . '</label>'
+        . '<div class="aipc-inv-pw"><input id="aipc-inv-pw" name="password" type="password" required autocomplete="current-password">'
+        . '<button type="button" class="aipc-inv-toggle" data-show="' . esc_attr(aipc_inv_t('show', $lang)) . '" data-hide="' . esc_attr(aipc_inv_t('hide', $lang)) . '">' . esc_html(aipc_inv_t('show', $lang)) . '</button></div></div>';
+    $h .= '<button class="aipc-inv-btn" type="submit">' . esc_html(aipc_inv_t('ex_submit', $lang)) . '</button>';
+    $h .= '</form>';
+    if (!empty($info['signInUrl'])) {
+        $h .= '<p class="aipc-inv-foot"><a href="' . esc_url($info['signInUrl']) . '">' . esc_html(aipc_inv_t('forgot', $lang)) . '</a></p>';
+    }
+    $h .= '<script>(function(){var b=document.querySelector(".aipc-inv-toggle"),i=document.getElementById("aipc-inv-pw");'
+        . 'if(!b||!i)return;b.addEventListener("click",function(){var s=i.type==="password";i.type=s?"text":"password";b.textContent=s?b.dataset.hide:b.dataset.show;});})();</script>';
+
+    return aipc_inv_wrap($h);
+}
+
 /* ------------------------------------------------------------------ serve */
 
 function aipc_inv_password_ok($password)
@@ -328,8 +364,67 @@ function aipc_inv_serve($token)
             $lang = isset($info['language']) && $info['language'] === 'en' ? 'en' : 'de';
             $email = isset($info['email']) ? sanitize_email($info['email']) : '';
 
-            if (!empty($info['accountExists'])) {
-                // An existing platform account signs in on the platform instead (a link must never reset a password).
+            $kind = isset($info['accountKind']) ? (string) $info['accountKind'] : '';
+
+            if (!empty($info['accountExists']) && $kind === 'publisher') {
+                // A company login: the password is entered here and checked by the engine (never reset by a link).
+                $error = '';
+                if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+                    $pw = isset($_POST['password']) ? (string) wp_unslash($_POST['password']) : '';
+
+                    if (!isset($_POST['_aipc_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_aipc_nonce'])), 'aipc_invite')) {
+                        $error = aipc_inv_t('err_nonce', $lang);
+                    } elseif ($pw === '') {
+                        $error = aipc_inv_t('err_wrong_pw', $lang);
+                    } else {
+                        list($code, $data) = aipc_inv_api('POST', '/api/ai/invitations/accept-midrange-existing', [
+                            'token'    => $token,
+                            'password' => $pw,
+                        ]);
+
+                        if ($code === 200 && is_array($data)) {
+                            $provider_id = isset($data['providerId']) ? (string) $data['providerId'] : (isset($info['providerId']) ? (string) $info['providerId'] : '');
+                            $name = isset($data['fullName']) && $data['fullName'] !== '' ? (string) $data['fullName'] : current(explode('@', $email));
+                            $made = aipc_inv_create_account($provider_id, $email, $name, $pw);
+
+                            if ($made['state'] === 'logged_in' && $made['user'] instanceof WP_User) {
+                                wp_clear_auth_cookie();
+                                wp_set_current_user($made['user']->ID);
+                                wp_set_auth_cookie($made['user']->ID, true);
+                                do_action('wp_login', $made['user']->user_login, $made['user']);
+                                wp_safe_redirect(home_url(AIPC_INVITE_DASHBOARD));
+                                exit;
+                            }
+
+                            if ($made['state'] === 'existing_user') {
+                                $html = aipc_inv_message('wp_exists_title', 'wp_exists_help', $lang, 'login', home_url(AIPC_INVITE_LOGIN));
+                            } elseif ($made['state'] === 'no_profile') {
+                                $review = isset($data['loginUrl']) ? (string) $data['loginUrl'] : '';
+                                $html = aipc_inv_message('no_profile_title', 'no_profile_help', $lang, 'go_review', $review);
+                            } else {
+                                $html = aipc_inv_message('unavail_title', 'err_generic', $lang);
+                                $status = 500;
+                            }
+                        } elseif ($code === 401) {
+                            $error = aipc_inv_t('err_wrong_pw', $lang);
+                        } elseif ($code === 429) {
+                            $error = aipc_inv_t('err_limit', $lang);
+                        } elseif ($code === 400) {
+                            $status = 404;
+                            $html = aipc_inv_message('invalid_title', 'invalid_help', $lang);
+                        } elseif ($code === 409) {
+                            $html = aipc_inv_message('exists_title', 'exists_help', $lang, 'exists_btn', isset($info['signInUrl']) ? $info['signInUrl'] : '');
+                        } else {
+                            $error = aipc_inv_t('err_generic', $lang);
+                        }
+                    }
+                }
+
+                if ($html === '') {
+                    $html = aipc_inv_existing_form($token, $info, $lang, $error);
+                }
+            } elseif (!empty($info['accountExists'])) {
+                // Other kinds of account (regular user, admin) sign in on the platform instead.
                 $html = aipc_inv_message('exists_title', 'exists_help', $lang, 'exists_btn', isset($info['signInUrl']) ? $info['signInUrl'] : '');
             } elseif (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 $name = isset($_POST['full_name']) ? trim(sanitize_text_field(wp_unslash($_POST['full_name']))) : '';

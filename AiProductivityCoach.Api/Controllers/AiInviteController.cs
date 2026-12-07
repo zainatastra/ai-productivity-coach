@@ -154,6 +154,85 @@ namespace AiProductivityCoach.Api.Controllers
             return await AcceptCoreAsync(request, Platforms.Midrange);
         }
 
+        public class AcceptExistingDto
+        {
+            public string? Token { get; set; }
+            public string? Password { get; set; }
+        }
+
+        private static readonly HttpClient PasswordCheckClient = new() { Timeout = TimeSpan.FromSeconds(15) };
+
+        /// <summary>Checks an email + password pair with Firebase. Returns the user id, or null when it is wrong / not possible.</summary>
+        private async Task<string?> VerifyPasswordAsync(string email, string password)
+        {
+            var apiKey = HttpContext.RequestServices.GetRequiredService<IConfiguration>()["Firebase:WebApiKey"];
+            if (string.IsNullOrWhiteSpace(apiKey)) return null;
+
+            try
+            {
+                using var response = await PasswordCheckClient.PostAsJsonAsync(
+                    $"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={Uri.EscapeDataString(apiKey)}",
+                    new { email, password, returnSecureToken = false });
+                if (!response.IsSuccessStatusCode) return null;
+
+                var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                return body.TryGetProperty("localId", out var id) ? id.GetString() : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// A person who already has a company login accepts the MIDRANGE invitation by entering that password on the
+        /// MIDRANGE site. Tightly limited per invitation, because it checks a password.
+        /// </summary>
+        [HttpPost("accept-midrange-existing")]
+        public async Task<IActionResult> AcceptMidrangeExisting([FromBody] AcceptExistingDto? request)
+        {
+            Response.Headers.CacheControl = "no-store";
+
+            if (!MidrangeKeyOk()) return NotFound(new { valid = false });
+
+            if (!AttemptLimiter.Allow($"inv-mr-existing:{LimitKeyOf(request?.Token)}", 8, Window))
+                return Error(429, "too_many_attempts", "Too many attempts. Please try again later.");
+
+            var info = await _invitations.FindByTokenAsync(request?.Token ?? string.Empty);
+            if (info == null || !info.IsUsable || !string.Equals(info.Platform, Platforms.Midrange, StringComparison.OrdinalIgnoreCase))
+                return Error(400, "invalid_invitation", "This invitation is not valid any more.");
+
+            var (exists, kind) = await AccountStateAsync(info.Email);
+            if (!exists) return Error(409, "no_account", "There is no account for this email yet.");
+            if (kind != InviteAccounts.Publisher) return Error(409, "use_platform_sign_in", "Please sign in on the platform to accept this invitation.");
+
+            if (string.IsNullOrEmpty(request?.Password)) return Error(400, "wrong_password", "The password is not correct.");
+
+            var configured = !string.IsNullOrWhiteSpace(HttpContext.RequestServices.GetRequiredService<IConfiguration>()["Firebase:WebApiKey"]);
+            if (!configured) return Error(503, "not_configured", "Sign-in on this page is not available right now.");
+
+            var uid = await VerifyPasswordAsync(info.Email, request!.Password!);
+            if (uid == null) return Error(401, "wrong_password", "The password is not correct.");
+
+            if (PlatformScope.ConflictsWithHeld(await _members.PlatformsHeldAsync(uid), info.Platform))
+                return Error(409, "platform_mismatch", "This person already has access on the other platform.");
+
+            if (!await _invitations.MarkAcceptedAsync(info.Id, uid))
+                return Error(409, "invalid_invitation", "This invitation was already used.");
+
+            await _members.AddAsync(info.ProviderId, uid, info.Email, info.Platform, info.Id);
+
+            var actor = new TenantContext(uid, info.Email, AiRoles.CompanyPublisher, info.Platform);
+            await _audit.LogAsync(actor, AuditActions.InvitationAccepted, info.ProviderId, null, null,
+                new Dictionary<string, object> { ["invitationId"] = info.Id, ["existingAccount"] = true });
+
+            string fullName = string.Empty;
+            try { fullName = (await FirebaseAuth.DefaultInstance.GetUserAsync(uid)).DisplayName ?? string.Empty; } catch { }
+
+            var previewUrl = await _preview.CreateUrlAsync(info.ProviderId, uid);
+            return Ok(new { email = info.Email, providerId = info.ProviderId, fullName, loginUrl = $"{_mailer.FrontendBaseUrl}/publisher/login", previewUrl });
+        }
+
         [HttpPost("accept-new")]
         public async Task<IActionResult> AcceptNew([FromBody] AcceptNewDto? request)
         {
