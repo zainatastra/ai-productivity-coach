@@ -20,3 +20,23 @@ not exist yet). The key shown in the plugin settings must be the same one the se
 - `ai-publishing-connector.php` – the connector and its settings page
 - `includes/preview.php` – the preview page
 - `../backups/ai-publishing-connector-1.11.0.php` – the version that was live before the preview was added
+
+## 1.13.0: account screen for invited MIDRANGE contacts (`/ai-einladung/`)
+
+The invitation email for MIDRANGE links to `https://<midrange-site>/ai-einladung/?token=...`.
+The visitor sees a screen inside the site's own header and footer and enters their full name and a password
+(the email address comes from the invitation and is read only). Then:
+
+1. The AI Publishing server creates the review-tool account (same email and password).
+2. This plugin creates the MIDRANGE account (role `anbieter`), links it to the company's provider profile
+   (`anbieter_user`, `_anbieter_profile_id`, as `link-user` does) and logs the person in.
+3. The person is sent to `/anbieter-dashboard/`.
+
+Safety rules built in:
+- It uses the same API key as the preview page; the token alone cannot create anything without it.
+- An email that already has a review-tool account signs in there instead (nothing is overwritten).
+- An email that already has a WordPress user is not logged in and its password is never changed.
+- The page is never cached or indexed and sends no referrer.
+
+Needs on the AI Publishing server: `Midrange__PreviewEnabled=true` (the same switch as the preview page).
+Until then, MIDRANGE invitations keep pointing to the normal invitation page on the AI Publishing site.

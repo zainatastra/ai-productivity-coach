@@ -48,6 +48,8 @@ namespace AiProductivityCoach.Api.Tests
             "AuthController.SendOtp", "AuthController.VerifyOtp",
             "PublisherPasswordController.Forgot",
             "AiInviteController.Preview", "AiInviteController.AcceptNew",
+            // account screen on the MIDRANGE site: only with the shared key, rate limited per invitation
+            "AiInviteController.MidrangeInfo", "AiInviteController.AcceptMidrange",
 
             // public pages of the directory (read only, only approved content)
             "AdminController.GetUIText",

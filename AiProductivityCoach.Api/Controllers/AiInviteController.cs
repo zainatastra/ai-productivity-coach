@@ -67,27 +67,91 @@ namespace AiProductivityCoach.Api.Controllers
             // An unknown, used, revoked or expired link all look the same from outside.
             if (info == null || !info.IsUsable) return Ok(new { valid = false });
 
-            var accountExists = false;
-            var kind = InviteAccounts.None;
+            var (accountExists, kind) = await AccountStateAsync(info.Email);
+
+            return Ok(new { valid = true, email = info.Email, providerName = await ProviderNameAsync(info.ProviderId), accountExists, accountKind = kind });
+        }
+
+        /// <summary>Whether an account exists for this email on the platform login, and what kind it is.</summary>
+        private async Task<(bool Exists, string Kind)> AccountStateAsync(string email)
+        {
             try
             {
-                var user = await FirebaseAuth.DefaultInstance.GetUserByEmailAsync(info.Email);
-                accountExists = true;
+                var user = await FirebaseAuth.DefaultInstance.GetUserByEmailAsync(email);
 
                 var role = user.CustomClaims != null && user.CustomClaims.TryGetValue("role", out var raw) ? raw?.ToString() : null;
                 var configuredAdmin = (HttpContext.RequestServices.GetRequiredService<IConfiguration>().GetSection("AdminEmails").Get<List<string>>() ?? new())
-                    .Any(a => string.Equals(a, info.Email, StringComparison.OrdinalIgnoreCase));
+                    .Any(a => string.Equals(a, email, StringComparison.OrdinalIgnoreCase));
 
                 var canPublish = user.CustomClaims != null && user.CustomClaims.TryGetValue("canPublish", out var rawFlag) &&
                                  string.Equals(rawFlag?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
 
-                kind = InviteAccounts.KindOf(true, user.Disabled, role, configuredAdmin, canPublish);
+                return (true, InviteAccounts.KindOf(true, user.Disabled, role, configuredAdmin, canPublish));
             }
             catch (FirebaseAuthException)
             {
+                return (false, InviteAccounts.None);
             }
+        }
 
-            return Ok(new { valid = true, email = info.Email, providerName = await ProviderNameAsync(info.ProviderId), accountExists, accountKind = kind });
+        /// <summary>The MIDRANGE site calls the two "midrange" actions below with the shared key (never a browser).</summary>
+        private bool MidrangeKeyOk() =>
+            _preview.Ready && _preview.ApiKeyMatches(Request.Headers["X-API-Key"].FirstOrDefault());
+
+        private static string LimitKeyOf(string? token)
+        {
+            var value = token ?? string.Empty;
+            return value.Length > 24 ? value[..24] : value;
+        }
+
+        /// <summary>
+        /// For the account screen on the MIDRANGE site: what the invitation is for. Only MIDRANGE invitations, only with
+        /// the shared key, and limited per invitation (every visitor arrives from the MIDRANGE server's address).
+        /// </summary>
+        [HttpGet("midrange-info")]
+        public async Task<IActionResult> MidrangeInfo([FromQuery] string? token)
+        {
+            Response.Headers.CacheControl = "no-store";
+
+            if (!MidrangeKeyOk()) return NotFound(new { valid = false });
+
+            if (!AttemptLimiter.Allow($"inv-mr-info:{LimitKeyOf(token)}", 120, Window))
+                return Error(429, "too_many_attempts", "Too many attempts. Please try again later.");
+
+            var info = await _invitations.FindByTokenAsync(token ?? string.Empty);
+            if (info == null || !info.IsUsable || !string.Equals(info.Platform, Platforms.Midrange, StringComparison.OrdinalIgnoreCase))
+                return Ok(new { valid = false });
+
+            var (accountExists, kind) = await AccountStateAsync(info.Email);
+            var provider = await _firestore.Collection(AiCollections.Providers).Document(info.ProviderId).GetSnapshotAsync();
+            var data = provider.Exists ? provider.ToDictionary() : new Dictionary<string, object>();
+
+            return Ok(new
+            {
+                valid = true,
+                email = info.Email,
+                providerId = info.ProviderId,
+                providerName = FirestoreApi.GetString(data, "name"),
+                language = FirestoreApi.GetString(data, "defaultLanguage", "de"),
+                accountExists,
+                accountKind = kind,
+                // Someone who already has an account signs in on the platform instead of creating a new one.
+                signInUrl = _mailer.InviteLink(token ?? string.Empty)
+            });
+        }
+
+        /// <summary>The same account creation as "accept-new", asked for by the MIDRANGE site on behalf of the visitor.</summary>
+        [HttpPost("accept-midrange")]
+        public async Task<IActionResult> AcceptMidrange([FromBody] AcceptNewDto? request)
+        {
+            Response.Headers.CacheControl = "no-store";
+
+            if (!MidrangeKeyOk()) return NotFound(new { valid = false });
+
+            if (!AttemptLimiter.Allow($"inv-mr-accept:{LimitKeyOf(request?.Token)}", 10, Window))
+                return Error(429, "too_many_attempts", "Too many attempts. Please try again later.");
+
+            return await AcceptCoreAsync(request, Platforms.Midrange);
         }
 
         [HttpPost("accept-new")]
@@ -96,8 +160,15 @@ namespace AiProductivityCoach.Api.Controllers
             if (!AttemptLimiter.Allow($"inv-accept:{Caller}", 10, Window))
                 return Error(429, "too_many_attempts", "Too many attempts. Please try again later.");
 
+            return await AcceptCoreAsync(request, null);
+        }
+
+        /// <summary>Creates the account for an invitation. When a platform is required, the invitation must be for it.</summary>
+        private async Task<IActionResult> AcceptCoreAsync(AcceptNewDto? request, string? requiredPlatform)
+        {
             var info = await _invitations.FindByTokenAsync(request?.Token ?? string.Empty);
-            if (info == null || !info.IsUsable)
+            if (info == null || !info.IsUsable ||
+                (requiredPlatform != null && !string.Equals(info.Platform, requiredPlatform, StringComparison.OrdinalIgnoreCase)))
                 return Error(400, "invalid_invitation", "This invitation is not valid any more.");
 
             if (!InvitationTokens.IsAcceptablePassword(request?.Password))
@@ -161,7 +232,7 @@ namespace AiProductivityCoach.Api.Controllers
                 // A MIDRANGE contact is sent on to the preview of their page (only once that page exists and is switched on).
                 var previewUrl = info.Platform == Platforms.Midrange ? await _preview.CreateUrlAsync(info.ProviderId, user.Uid) : null;
 
-                return Ok(new { email = info.Email, loginUrl = $"{_mailer.FrontendBaseUrl}/publisher/login", previewUrl });
+                return Ok(new { email = info.Email, providerId = info.ProviderId, loginUrl = $"{_mailer.FrontendBaseUrl}/publisher/login", previewUrl });
             }
             catch (FirebaseAuthException ex)
             {

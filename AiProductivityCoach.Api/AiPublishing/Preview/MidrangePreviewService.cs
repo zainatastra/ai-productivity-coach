@@ -19,6 +19,7 @@ namespace AiProductivityCoach.Api.AiPublishing.Preview
     {
         public const string Platform = Platforms.Midrange;
         public const string PagePath = "/ai-vorschau/";
+        public const string InvitePath = "/ai-einladung/";
         public const string EpochField = "previewEpoch";
 
         private readonly MidrangeOptions _options;
@@ -34,6 +35,16 @@ namespace AiProductivityCoach.Api.AiPublishing.Preview
 
         /// <summary>Only when the preview was switched on and the connection to MIDRANGE is set up.</summary>
         public bool Ready => _options.PreviewReady && !string.IsNullOrWhiteSpace(_options.ApiKey);
+
+        /// <summary>The address of the account screen on the MIDRANGE site for one invitation token.</summary>
+        public static string BuildInviteUrl(string siteUrl, string token) =>
+            $"{siteUrl.TrimEnd('/')}{InvitePath}?token={Uri.EscapeDataString(token)}";
+
+        /// <summary>
+        /// Where a MIDRANGE contact creates their account (the screen lives on the MIDRANGE site). Null while the
+        /// MIDRANGE connection is not switched on, so the normal invitation page is used instead.
+        /// </summary>
+        public string? InviteUrl(string token) => Ready ? BuildInviteUrl(_options.SiteUrl, token) : null;
 
         private byte[] Key => PreviewToken.DeriveKey(_options.ApiKey);
 

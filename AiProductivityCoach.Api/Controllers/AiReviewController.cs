@@ -141,7 +141,8 @@ namespace AiProductivityCoach.Api.Controllers
                 return Error(409, "already_on_other_platform", "This person already has access on the other platform. Remove that access first or use another email address.");
 
             var (id, token) = await _invitations.CreateAsync(providerId, email, platform!, actor.UserId);
-            var link = _mailer.InviteLink(token);
+            // A MIDRANGE contact creates their account on the MIDRANGE site itself (once that connection is on).
+            var link = (platform == Platforms.Midrange ? _preview.InviteUrl(token) : null) ?? _mailer.InviteLink(token);
 
             await _audit.LogAsync(actor, AuditActions.InvitationCreated, providerId, null, null,
                 new Dictionary<string, object> { ["invitationId"] = id, ["email"] = email, ["platform"] = platform! });
