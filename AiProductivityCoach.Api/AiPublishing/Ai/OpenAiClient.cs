@@ -83,12 +83,13 @@ namespace AiProductivityCoach.Api.AiPublishing.Ai
             string system,
             string user,
             int maxTokens,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            double temperature = 0.2)
         {
             var body = new
             {
                 model = AnalysisModel,
-                temperature = 0.2,
+                temperature,
                 max_tokens = maxTokens,
                 response_format = new { type = "json_object" },
                 messages = new object[]

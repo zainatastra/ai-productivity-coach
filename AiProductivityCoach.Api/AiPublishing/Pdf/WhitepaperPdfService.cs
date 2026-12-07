@@ -67,6 +67,9 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
                 bodyBlocks.Where(b => b.Tag is "p" or "ul" or "ol" or "blockquote").Select(b => b.Html));
             var roadmap = WhitepaperVisuals.RoadmapSteps(blocks.Where(b => b.Tag == "h2").Select(b => b.Html));
 
+            // A banner-like crop of the picture so it fills the cover band without being stretched.
+            var coverPicture = PdfImage.BlurredCover(request.CoverImage, 595.0 / 340.0);
+
             var bytes = QuestPDF.Fluent.Document.Create(container =>
             {
                 // Cover page - its own design (colored band, large title), no running header/footer.
@@ -77,25 +80,48 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
 
                     cover.Content().Column(column =>
                     {
-                        column.Item().Height(220).Background(accent).Padding(36).Column(band =>
-                        {
-                            if (request.LogoBytes is { Length: > 0 })
-                                band.Item().Height(40).AlignLeft().Image(request.LogoBytes).FitHeight();
+                        var label = string.IsNullOrWhiteSpace(request.DocumentLabel) ? "WHITEPAPER" : request.DocumentLabel!;
 
-                            band.Item().PaddingTop(request.LogoBytes is { Length: > 0 } ? 16 : 0)
-                                .Text(request.CompanyName).FontSize(13).FontColor(Colors.White).Bold();
+                        // The top of the cover: the whitepaper's own picture, softly blurred (plain brand colour when there is
+                        // none), the company in a logo box at the top and the title at the bottom. Fixed height, so it never
+                        // spills onto the next page.
+                        column.Item().Height(340).Layers(layers =>
+                        {
+                            layers.Layer().Background(accent);
+
+                            if (coverPicture != null)
+                            {
+                                layers.Layer().Image(coverPicture).FitUnproportionally();
+                                layers.Layer().Background(Color.FromARGB(105, 8, 12, 20));
+                            }
+
+                            layers.Layer().AlignBottom().Padding(32).Column(hero =>
+                            {
+                                hero.Item().Text(label).FontSize(11).Bold().FontColor(Colors.White).LetterSpacing(0.18f);
+                                hero.Item().PaddingTop(8)
+                                    .Text(request.WhitepaperTitle).FontSize(26).ExtraBold().FontColor(Colors.White).LineHeight(1.2f);
+                                hero.Item().PaddingTop(14).Width(70).LineHorizontal(3f).LineColor(Colors.White);
+                            });
+
+                            layers.PrimaryLayer().Padding(32).Height(58).Row(row =>
+                            {
+                                row.AutoItem().Width(58).Height(58).CornerRadius(14).Background(Colors.White).Padding(8)
+                                    .AlignMiddle().AlignCenter().Element(box =>
+                                    {
+                                        if (request.LogoBytes is { Length: > 0 }) box.Image(request.LogoBytes).FitArea();
+                                    });
+
+                                row.RelativeItem().PaddingLeft(14).AlignMiddle()
+                                    .Text(request.CompanyName).FontSize(15).Bold().FontColor(Colors.White);
+                            });
                         });
 
-                        column.Item().PaddingHorizontal(40).PaddingTop(60).Column(body =>
+                        column.Item().PaddingHorizontal(40).PaddingTop(36).Column(body =>
                         {
-                            body.Item().Text(string.IsNullOrWhiteSpace(request.DocumentLabel) ? "WHITEPAPER" : request.DocumentLabel).FontSize(11).Bold().FontColor(accent)
-                                .LetterSpacing(0.15f);
-                            body.Item().PaddingTop(10)
-                                .Text(request.WhitepaperTitle).FontSize(27).Bold().FontColor(Colors.Black).LineHeight(1.25f);
-                            body.Item().PaddingTop(22).Width(70).LineHorizontal(2.5f).LineColor(accent);
-
-                            if (request.CoverImage is { Length: > 0 })
-                                body.Item().PaddingTop(30).Height(250).Image(request.CoverImage).FitArea();
+                            body.Item().Text(label).FontSize(11).Bold().FontColor(accent).LetterSpacing(0.15f);
+                            body.Item().PaddingTop(6).Text($"{request.CompanyName} · {DateTime.UtcNow:MMMM yyyy}")
+                                .FontSize(11).FontColor(Colors.Grey.Darken1);
+                            body.Item().PaddingTop(14).Width(70).LineHorizontal(2.5f).LineColor(accent);
                         });
                     });
 
@@ -313,6 +339,70 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
     /// <summary>Fetches a picture for a PDF; a missing or broken picture is never an error, the PDF just goes without.</summary>
     public static class PdfImage
     {
+        /// <summary>Crops the picture around its centre to width : height = <paramref name="ratio"/>; null stays null.</summary>
+        public static byte[]? CropToRatio(byte[]? bytes, double ratio)
+        {
+            if (bytes is not { Length: > 0 }) return null;
+
+            try
+            {
+                using var source = SkiaSharp.SKBitmap.Decode(bytes);
+                if (source == null || source.Width < 16 || source.Height < 16) return bytes;
+
+                int width = source.Width, height = source.Height;
+                if (width / (double)height > ratio) width = (int)Math.Round(height * ratio);
+                else height = (int)Math.Round(width / ratio);
+
+                var left = (source.Width - width) / 2;
+                var top = (source.Height - height) / 2;
+
+                using var cropped = new SkiaSharp.SKBitmap(width, height);
+                if (!source.ExtractSubset(cropped, new SkiaSharp.SKRectI(left, top, left + width, top + height))) return bytes;
+
+                using var picture = SkiaSharp.SKImage.FromBitmap(cropped);
+                using var data = picture.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90);
+                return data?.ToArray() ?? bytes;
+            }
+            catch (Exception)
+            {
+                return bytes;
+            }
+        }
+
+        /// <summary>Crops to the ratio, then softens the picture so text on top stays readable without a dark overlay.</summary>
+        public static byte[]? BlurredCover(byte[]? bytes, double ratio)
+        {
+            var cropped = CropToRatio(bytes, ratio);
+            if (cropped == null) return null;
+
+            try
+            {
+                using var source = SkiaSharp.SKBitmap.Decode(cropped);
+                if (source == null) return cropped;
+
+                // Work at a modest size: a blur needs no detail and it keeps the PDF small.
+                var width = Math.Min(source.Width, 1000);
+                var height = (int)Math.Round(width * (source.Height / (double)source.Width));
+                using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(width, height));
+                using var paint = new SkiaSharp.SKPaint
+                {
+                    ImageFilter = SkiaSharp.SKImageFilter.CreateBlur(Math.Max(2f, width / 200f), Math.Max(2f, width / 200f), SkiaSharp.SKShaderTileMode.Clamp)
+                };
+                using var image = SkiaSharp.SKImage.FromBitmap(source);
+                // Draw slightly oversized so the blurred edges don't fade to transparent.
+                var margin = width / 60f;
+                surface.Canvas.DrawImage(image, new SkiaSharp.SKRect(-margin, -margin, width + margin, height + margin), paint);
+
+                using var blurred = surface.Snapshot();
+                using var data = blurred.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 85);
+                return data?.ToArray() ?? cropped;
+            }
+            catch (Exception)
+            {
+                return cropped;
+            }
+        }
+
         public static async Task<byte[]?> TryFetchAsync(IHttpClientFactory http, string? url, ILogger? logger, CancellationToken ct = default)
         {
             if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return null;

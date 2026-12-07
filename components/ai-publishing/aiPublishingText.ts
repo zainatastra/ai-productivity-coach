@@ -315,6 +315,11 @@ export const TEXT = {
   imageRunning: { de: "Bild wird erstellt …", en: "Creating image …" },
   noImages: { de: "Noch kein Bild vorhanden.", en: "No image yet." },
   coverBadge: { de: "Titelbild", en: "Cover" },
+  regenerateCover: { de: "Titelbild neu erstellen", en: "Regenerate cover image" },
+  regenerateCoverHelp: {
+    de: "Die KI liest den ganzen Text, erstellt ein neues passendes Bild und ersetzt das bisherige Titelbild. Bei veröffentlichten Inhalten wird es auch auf den Plattformen aktualisiert.",
+    en: "The AI reads the whole text, creates a new fitting picture and replaces the current cover. For published pieces the platforms are updated too."
+  },
   makeCover: { de: "Als Titelbild", en: "Use as cover" },
   deleteImage: { de: "Bild löschen", en: "Delete image" },
   imageAlt: { de: "Alternativtext", en: "Alt text" },

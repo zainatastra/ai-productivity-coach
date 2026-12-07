@@ -7,7 +7,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
     public sealed record BannerBrief(
         string Name, string Headline, string ShortDescription, string Overview,
         IReadOnlyList<string> Specialties, IReadOnlyList<string> Categories,
-        IReadOnlyList<string> Topics, IReadOnlyList<string> Industries, IReadOnlyList<string> Products);
+        IReadOnlyList<string> Topics, IReadOnlyList<string> Industries, IReadOnlyList<string> Products,
+        string Digest = "");
 
     /// <summary>
     /// Lets the AI think up the banner picture from what the company actually does, instead of picking one of a few
@@ -29,7 +30,13 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
             "(3) Use only what the facts support; do not invent products, customers or places. " +
             "(4) No text, letters, numbers, logos, brand names or recognizable real people (small anonymous silhouettes from far away are fine). " +
             "(5) Wide panoramic composition: keep the subject in the horizontal middle band. " +
-            "(6) Name a colour mood and a lighting style that fit the industry. " +
+            "(6) Name a colour mood and a lighting style that fit the industry, and pick a photographic or illustrative style " +
+            "that suits this company (for example architectural photography, macro photography, isometric 3D render, flat editorial illustration). " +
+            "(7) Read ALL the facts, including the content the company publishes, and find the ONE most distinctive thing it does or " +
+            "believes in; build the picture around that (for example a company writing about database-independent software: " +
+            "interchangeable database cylinders plugging into one stable application block). " +
+            "(8) Do not use these clichés unless the facts are literally about them: an office desk with laptop, coffee cup or plant, " +
+            "a city skyline, handshakes, light bulbs, abstract glowing lines. " +
             "Answer only with JSON: {\"scene\": \"2-3 sentences describing the picture\"}.";
 
         public static string BuildUser(BannerBrief brief)
@@ -55,6 +62,9 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
             List("Topics", brief.Topics);
             List("Target industries", brief.Industries);
             List("Categories", brief.Categories);
+
+            if (!string.IsNullOrWhiteSpace(brief.Digest))
+                text.AppendLine("Content the company publishes and what the engine learned about it:").AppendLine(Clip(brief.Digest.Trim(), 4500));
 
             return "Facts about the company:\n" + text + "\nDescribe the banner picture.";
         }

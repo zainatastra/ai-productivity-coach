@@ -46,13 +46,14 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
         public string ImageModel => _images.Model;
 
         public async Task<MediaResult> GenerateAsync(
-            string contentId, string? instruction, string createdBy, string? jobId, Func<string, Task>? step, CancellationToken ct)
+            string contentId, string? instruction, string createdBy, string? jobId, Func<string, Task>? step, CancellationToken ct,
+            bool replaceCover = false)
         {
             var doc = await _content.GetAsync(contentId) ?? throw new ImageGenerationException("content_not_found", "Content not found.");
             var data = doc.ToDictionary();
             var providerId = FirestoreApi.GetString(data, "providerId");
 
-            if (await _media.CountAsync(contentId) >= MediaStore.MaxImagesPerDocument)
+            if (!replaceCover && await _media.CountAsync(contentId) >= MediaStore.MaxImagesPerDocument)
                 throw new ImageGenerationException("too_many_images", "The draft already has the maximum number of images.");
 
             // 1) plan the picture
@@ -108,6 +109,22 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
                 throw;
             }
 
+            if (replaceCover)
+            {
+                // The new picture takes the old cover's place: it becomes the cover and the old one is removed for good.
+                var oldId = FirestoreApi.GetString(data, "coverMediaId");
+                await _media.SetCoverAsync(contentId, mediaId);
+
+                if (!string.IsNullOrEmpty(oldId) && oldId != mediaId)
+                {
+                    var old = await _media.GetAsync(contentId, oldId);
+                    await _media.DeleteAsync(contentId, oldId);
+
+                    var oldPath = old == null ? null : FirestoreApi.GetString(old, "pathname");
+                    if (!string.IsNullOrEmpty(oldPath)) await _storage.DeleteAsync(oldPath, CancellationToken.None);
+                }
+            }
+
             return new MediaResult(mediaId, stored.Url);
         }
 
@@ -131,14 +148,18 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
             if (!_llm.IsConfigured)
                 return ImagePlanner.Fallback(title);
 
+            // The planner reads the whole document, not just the title, so the picture shows what the text is about.
+            var fullText = System.Text.RegularExpressions.Regex.Replace(FirestoreApi.GetString(data, "bodyHtml"), "<[^>]+>", " ");
+            fullText = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(fullText, @"\s+", " ")).Trim();
+
             var started = DateTime.UtcNow;
-            var model = _llm.ModelFor(LlmTier.Light);
+            var model = _llm.ModelFor(LlmTier.Writing);
 
             try
             {
                 var result = await _llm.CompleteAsync(new LlmRequest(
-                    "image_plan", LlmTier.Light, ImagePlanner.System,
-                    ImagePlanner.BuildUser(type, title, excerpt, headings, instruction), 600, ExpectJson: true), ct);
+                    "image_plan", LlmTier.Writing, ImagePlanner.System,
+                    ImagePlanner.BuildUser(type, title, excerpt, headings, instruction, fullText), 800, ExpectJson: true), ct);
 
                 await _runs.RecordAsync(providerId, jobId, "image_plan", result.Model, "completed", started,
                     result.InputTokens, result.OutputTokens, 1, null, result.Provider, result.CacheReadTokens, contentId);

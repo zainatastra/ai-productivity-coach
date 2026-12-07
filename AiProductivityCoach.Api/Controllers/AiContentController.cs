@@ -431,6 +431,35 @@ namespace AiProductivityCoach.Api.Controllers
             return Accepted(new { jobId, alreadyActive });
         }
 
+        /// <summary>Makes a new cover from the full text and replaces the old one; works for any status.</summary>
+        [HttpPost("content/{contentId}/media/regenerate-cover")]
+        public async Task<IActionResult> RegenerateCover(string contentId)
+        {
+            var actor = Actor;
+            if (actor == null || !actor.IsAdmin) return Unauthorized();
+
+            var doc = await _store.GetAsync(contentId);
+            if (doc == null) return Error(404, "content_not_found", "Content not found.");
+
+            var providerId = FirestoreApi.GetString(doc.ToDictionary(), "providerId");
+
+            if (_mediaGeneration.ConfigProblem is { } problem)
+                return Error(503, problem, "The image AI or the media storage is not configured.");
+
+            var payload = new Dictionary<string, object> { ["contentId"] = contentId, ["replaceCover"] = true };
+
+            var (jobId, alreadyActive) = await _jobs.CreateAsync(
+                JobTypes.GenerateMedia, providerId, actor.Platform, actor.UserId, payload, MediaJobHandler.InitialSteps());
+
+            if (!alreadyActive)
+            {
+                await _audit.LogAsync(actor, AuditActions.JobCreated, providerId, contentId, null,
+                    new Dictionary<string, object> { ["jobId"] = jobId, ["type"] = JobTypes.GenerateMedia, ["replaceCover"] = true });
+            }
+
+            return Accepted(new { jobId, alreadyActive });
+        }
+
         [HttpGet("content/{contentId}/media")]
         public async Task<IActionResult> ListImages(string contentId)
         {

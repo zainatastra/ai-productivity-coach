@@ -290,9 +290,10 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
                 var profile = ProfileFieldsMapper.Effective(data);
                 var brief = new BannerBrief(
                     name, profile.Headline, profile.ShortDescription, profile.Overview,
-                    profile.Specialties, profile.Categories, topics, industries, ReadProductNames(data));
+                    profile.Specialties, profile.Categories, topics, industries, ReadProductNames(data),
+                    await BuildDigestAsync(providerId, data, ct));
 
-                var chat = await _openAi.ChatJsonAsync(BannerSceneWriter.System, BannerSceneWriter.BuildUser(brief), 400, ct);
+                var chat = await _openAi.ChatJsonAsync(BannerSceneWriter.System, BannerSceneWriter.BuildUser(brief), 500, ct, 0.8);
                 var scene = BannerSceneWriter.ParseScene(chat.Content);
 
                 await _runs.RecordAsync(providerId, jobId, "profile_header_scene", _openAi.AnalysisModel, scene != null ? "completed" : "failed",
@@ -305,6 +306,51 @@ namespace AiProductivityCoach.Api.AiPublishing.Media
                 _logger.LogWarning(ex, "[Profile] The banner scene could not be written for {ProviderId}; using the stock scene.", providerId);
                 return null;
             }
+        }
+
+        /// <summary>Titles and summaries of what the company publishes, plus everything the research learned, for the art director.</summary>
+        private async Task<string> BuildDigestAsync(string providerId, IDictionary<string, object> providerData, CancellationToken ct)
+        {
+            var sb = new System.Text.StringBuilder();
+
+            try
+            {
+                if (providerData.TryGetValue("knowledgeProfile", out var raw) && raw is IDictionary<string, object> profile)
+                {
+                    foreach (var (key, value) in profile)
+                    {
+                        if (value is IEnumerable<object> items && value is not string)
+                        {
+                            var texts = items.Select(i => i is IDictionary<string, object> m ? FirestoreApi.GetString(m, "name") : i?.ToString() ?? string.Empty)
+                                .Where(t => t.Length > 0).Take(12);
+                            var line = string.Join("; ", texts);
+                            if (line.Length > 0) sb.Append(key).Append(": ").AppendLine(line);
+                        }
+                        else if (value is string text && text.Length > 0)
+                        {
+                            sb.Append(key).Append(": ").AppendLine(text.Length > 400 ? text[..400] : text);
+                        }
+                    }
+                }
+
+                var pieces = await _firestore.Collection(AiCollections.Content).WhereEqualTo("providerId", providerId).Limit(20).GetSnapshotAsync(ct);
+                foreach (var piece in pieces.Documents)
+                {
+                    var d = piece.ToDictionary();
+                    var title = FirestoreApi.GetString(d, "title");
+                    if (title.Length == 0) continue;
+                    var excerpt = FirestoreApi.GetString(d, "excerpt");
+                    sb.Append("- ").Append(title);
+                    if (excerpt.Length > 0) sb.Append(": ").Append(excerpt.Length > 240 ? excerpt[..240] : excerpt);
+                    sb.AppendLine();
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "[Profile] The content digest for the banner could not be read for {ProviderId}.", providerId);
+            }
+
+            return sb.ToString();
         }
 
         private static List<string> ReadProductNames(IDictionary<string, object> providerData)

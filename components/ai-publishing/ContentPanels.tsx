@@ -330,6 +330,12 @@ export default function ContentPanels({ lang, providerId, api, getToken, archive
     return ok;
   };
 
+  const regenerateCover = async (id: string) => {
+    const ok = await run("image", () => api(`/api/ai/content/${id}/media/regenerate-cover`, { method: "POST" }));
+    if (ok) onJobStarted("image");
+    return ok;
+  };
+
   const [reviseError, setReviseError] = useState("");
 
   const reviseDoc = async (id: string, instruction: string) => {
@@ -396,6 +402,7 @@ export default function ContentPanels({ lang, providerId, api, getToken, archive
         onSaved={() => { void reloadDoc(openDoc.id); void load(); }}
         imageBusy={busy}
         onCreateImage={(instruction) => createImage(openDoc.id, instruction)}
+        onRegenerateCover={() => regenerateCover(openDoc.id)}
         onMakeCover={(mediaId) => makeCover(openDoc.id, mediaId)}
         onDeleteImage={(mediaId) => removeImage(openDoc.id, mediaId)}
         confirm={confirm}
@@ -788,6 +795,7 @@ function DocumentViewer(props: {
   onSaved: () => void;
   imageBusy: string;
   onCreateImage: (instruction: string) => Promise<boolean>;
+  onRegenerateCover: () => Promise<boolean>;
   onMakeCover: (mediaId: string) => void;
   onDeleteImage: (mediaId: string) => void;
   onConfirm: () => void;
@@ -1036,6 +1044,15 @@ function DocumentViewer(props: {
           >
             {props.locked && props.imageBusy === "image" ? <Loader2 size={13} className="aip-spin" /> : <Sparkles size={13} />}
             <span>{t("generateImage")}</span>
+          </button>
+          <button
+            className="aip-btn ghost"
+            disabled={props.locked}
+            onClick={() => { void props.onRegenerateCover(); }}
+            title={t("regenerateCoverHelp")}
+          >
+            {props.locked && props.imageBusy === "image" ? <Loader2 size={13} className="aip-spin" /> : <RefreshCw size={13} />}
+            <span>{t("regenerateCover")}</span>
           </button>
         </div>
 

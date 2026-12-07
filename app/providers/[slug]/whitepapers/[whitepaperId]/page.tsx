@@ -322,6 +322,44 @@ export default function PublicWhitepaperPage() {
           border-bottom:1px solid #eceef1;
         }
 
+        .wp-intro--hero{
+          position:relative;
+          display:flex;
+          flex-direction:column;
+          justify-content:flex-end;
+          gap:0;
+          min-height:440px;
+          padding:40px 44px 40px;
+          background:#1f2937;
+          border-bottom:0;
+          overflow:hidden;
+        }
+
+        .wp-intro--hero::before{
+          content:"";
+          position:absolute;
+          inset:-12px;
+          background-image:var(--wp-hero-image);
+          background-size:cover;
+          background-position:center;
+          filter:blur(4px);
+        }
+
+        .wp-intro--hero::after{
+          content:"";
+          position:absolute;
+          inset:0;
+          background:linear-gradient(180deg,rgba(8,12,20,.18) 0%,rgba(8,12,20,.5) 100%);
+        }
+
+        .wp-intro--hero > *{position:relative;z-index:1}
+        .wp-intro--hero .wp-provider{order:-1;margin:0 0 auto;gap:14px}
+        .wp-intro--hero .wp-provider-logo{width:58px;height:58px;border-radius:16px;border:0;padding:8px;box-shadow:0 8px 22px rgba(0,0,0,.28)}
+        .wp-intro--hero .wp-provider-name{color:#fff;font-size:15px}
+        .wp-intro--hero .wp-provider-label{color:rgba(255,255,255,.72)}
+        .wp-intro--hero .wp-kicker{background:rgba(255,255,255,.16);color:#fff;margin:36px 0 14px;align-self:flex-start;backdrop-filter:blur(4px)}
+        .wp-intro--hero .wp-title{color:#fff;font-size:clamp(30px,3.6vw,48px);text-shadow:0 2px 18px rgba(0,0,0,.35)}
+
         .wp-kicker{
           display:inline-flex;
           align-items:center;
@@ -654,6 +692,7 @@ export default function PublicWhitepaperPage() {
         @media(max-width:620px){
           .wp-shell{width:min(100% - 20px,1180px);padding-top:14px}
           .wp-intro{padding:28px 20px 25px}
+          .wp-intro--hero{min-height:380px;padding:28px 20px}
           .wp-title{font-size:28px;line-height:1.16}
           .wp-content{padding:28px 20px 6px}
           .wp-lead-section{margin:20px;border-radius:20px}
@@ -684,7 +723,14 @@ export default function PublicWhitepaperPage() {
             </div>
           ) : (
             <article className="wp-card">
-              <header className="wp-intro">
+              <header
+                className={`wp-intro${payload.whitepaper?.imageUrl ? " wp-intro--hero" : ""}`}
+                style={
+                  payload.whitepaper?.imageUrl
+                    ? ({ "--wp-hero-image": `url("${payload.whitepaper.imageUrl}")` } as React.CSSProperties)
+                    : undefined
+                }
+              >
                 <div className="wp-kicker">
                   <FileText size={11} />
                   Whitepaper
