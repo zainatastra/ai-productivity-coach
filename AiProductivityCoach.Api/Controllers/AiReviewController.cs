@@ -385,7 +385,7 @@ namespace AiProductivityCoach.Api.Controllers
         }
 
         [HttpPost("content/{contentId}/decision")]
-        public async Task<IActionResult> Decide(string contentId, [FromBody] DecisionDto? request)
+        public async Task<IActionResult> Decide(string contentId, [FromBody] DecisionDto? request, CancellationToken ct)
         {
             var actor = Actor;
             if (actor == null || !actor.IsAdmin) return Unauthorized();
@@ -416,6 +416,8 @@ namespace AiProductivityCoach.Api.Controllers
 
                 await _audit.LogAsync(actor, AuditActions.ContentDecision, providerId, contentId, null,
                     new Dictionary<string, object> { ["decision"] = decision!, ["status"] = plan.To });
+
+                if (decision == "approve") await AutoPublishAsync(contentId, actor, ct);
 
                 return Ok(new { status = plan.To });
             });
@@ -482,7 +484,7 @@ namespace AiProductivityCoach.Api.Controllers
 
         /// <summary>Approve, send back or reject the pending changes of a live piece.</summary>
         [HttpPost("content/{contentId}/approval-decision")]
-        public async Task<IActionResult> DecideApproval(string contentId, [FromBody] ApprovalDecisionDto? request)
+        public async Task<IActionResult> DecideApproval(string contentId, [FromBody] ApprovalDecisionDto? request, CancellationToken ct)
         {
             var actor = Actor;
             if (actor == null || !actor.IsAdmin) return Unauthorized();
@@ -502,8 +504,45 @@ namespace AiProductivityCoach.Api.Controllers
                 await _audit.LogAsync(actor, AuditActions.ApprovalDecided, providerId, contentId, null,
                     new Dictionary<string, object> { ["decision"] = decision!, ["liveVersion"] = live });
 
+                if (decision == "approve") await AutoPublishAsync(contentId, actor, ct);
+
                 return Ok(new { liveVersion = live, decision });
             });
+        }
+
+        /// <summary>
+        /// After an approval the live version goes out by itself to the platforms this piece belongs to and the profile was
+        /// already sent to. A failure never undoes the approval: the admin can still use "Publish live version".
+        /// </summary>
+        private async Task AutoPublishAsync(string contentId, AiProductivityCoach.Api.AiPublishing.Security.TenantContext actor, CancellationToken ct)
+        {
+            try
+            {
+                var doc = await _store.GetAsync(contentId);
+                if (doc == null) return;
+
+                var data = doc.ToDictionary();
+                var providerId = FirestoreApi.GetString(data, "providerId");
+                var providerDoc = await ProviderAsync(providerId);
+                if (providerDoc == null) return;
+
+                var provider = providerDoc.ToDictionary();
+                var live = VersionApproval.ApprovedVersion(data);
+
+                foreach (var platform in PlatformScope.PiecePlatforms(data))
+                {
+                    if (!_publishAdapters.ContainsKey(platform) || !PlatformAccess.IsSentTo(provider, platform)) continue;
+
+                    var synced = await _publishAdapters[platform].PublishContentAsync(providerId, contentId, ct);
+
+                    await _audit.LogAsync(actor, AuditActions.ContentPublishedToPlatform, providerId, contentId, null,
+                        new Dictionary<string, object> { ["platform"] = platform, ["version"] = live, ["synced"] = synced, ["auto"] = true });
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "[Review] Automatic publishing of {ContentId} failed.", contentId);
+            }
         }
 
         public class PublishDto

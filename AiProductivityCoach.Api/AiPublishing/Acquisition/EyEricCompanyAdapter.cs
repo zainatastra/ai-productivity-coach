@@ -187,7 +187,12 @@ namespace AiProductivityCoach.Api.AiPublishing.Acquisition
             var companyDoc = companyId.Length > 0 ? await Companies.Document(companyId).GetSnapshotAsync(ct) : null;
             if (companyDoc is not { Exists: true }) throw new InvalidOperationException("not_sent");
 
-            return await SyncContentAsync(companyDoc.Reference, providerId, onlyContentId, ct);
+            var synced = await SyncContentAsync(companyDoc.Reference, providerId, onlyContentId, ct);
+
+            // The public page reads the frozen snapshot, so it must be refreshed or the new piece would not show.
+            await PublishLiveAsync(companyDoc.Reference, Timestamp.GetCurrentTimestamp(), ct);
+
+            return synced;
         }
 
         private async Task<int> SyncContentAsync(DocumentReference companyRef, string providerId, string? onlyContentId, CancellationToken ct)
