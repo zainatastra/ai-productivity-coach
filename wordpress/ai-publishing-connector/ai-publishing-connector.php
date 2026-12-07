@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Publishing Connector
  * Description: Lets the AI Publishing connector authenticate to the REST API with a custom X-API-Key header instead of the Authorization header, so it works behind server-level Basic Auth protection. Generates its own secret key, independent of your WordPress login password. Built for the real MIDRANGE "Provider" structure already on this site (no new post types registered). Since 1.12.0 it also serves the private preview page /ai-vorschau/ for invited company contacts. Since 1.14.0 it serves the account screen /ai-einladung/ where an invited MIDRANGE contact creates their MIDRANGE account.
- * Version: 1.14.0
+ * Version: 1.15.0
  * Author: AI Publishing Engine
  */
 
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 
 define('AIPC_OPTION_KEY', 'aipc_api_key');
 define('AIPC_OPTION_USER_ID', 'aipc_auth_user_id');
-define('AIPC_VERSION', '1.14.0');
+define('AIPC_VERSION', '1.15.0');
 // Where the preview page asks for its content (change it on the settings page if the AI Publishing server moves).
 define('AIPC_DEFAULT_API', 'https://ai-productivity-coach-mlnn.onrender.com');
 
@@ -143,7 +143,8 @@ add_filter('rest_authentication_errors', function ($result) {
  * (aipc_source_provider_id, added alongside the real fields - invisible in
  * the ACF UI but harmless) before deciding whether to create or update.
  *
- * Safety: always created as a draft, and the real site's own approval flag
+ * Created as a draft; when the request carries publish=true (the engine's "Send" button) it is published and the
+ * approval flag is set. Without publish: the real site's own approval flag
  * (anbieter_freigegeben) is always left at "0" and never touched again on
  * update - the client's own moderation stays in control, exactly like the
  * EY ERIC "never approve automatically" rule.
@@ -280,7 +281,13 @@ add_action('rest_api_init', function () {
                 'aipc_source_platform' => 'ai-publishing',
             ]);
 
-            if ($created) {
+            if (!empty($data['publish'])) {
+                // "Send to MIDRANGE" publishes the profile right away: it shows in /anbieter/ (since 1.15.0).
+                update_post_meta($post_id, 'anbieter_freigegeben', '1');
+                if (get_post_status($post_id) !== 'publish') {
+                    wp_update_post(['ID' => $post_id, 'post_status' => 'publish']);
+                }
+            } elseif ($created) {
                 update_post_meta($post_id, 'anbieter_freigegeben', '0');
             }
 

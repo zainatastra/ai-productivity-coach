@@ -11,10 +11,10 @@ namespace AiProductivityCoach.Api.AiPublishing.Acquisition
 {
     /// <summary>
     /// Sends a provider to the real, live EY ERIC "companies" collection (see
-    /// <c>CompanyController</c>/<c>AdminController</c>) as a private, non-public record: always
-    /// created or kept in <c>moderationState = "draft"</c>, never approved and never given an
-    /// <c>approvedSnapshot</c> - the two things the public provider page actually reads. Re-sending
-    /// an already-sent provider updates the same company record in place (tracked via
+    /// <c>CompanyController</c>/<c>AdminController</c>) as an unclaimed, admin-created record and puts it live
+    /// (status "published" with an <c>approvedSnapshot</c>, the two things the public provider page reads) right away.
+    /// A profile that a real publisher account has taken over is never published here: it keeps its own review workflow.
+    /// Re-sending an already-sent provider updates the same company record in place (tracked via
     /// <c>eyEricCompanyId</c> on the provider) rather than creating duplicates.
     /// Only admin-approved or published content pieces are mirrored in: a draft/pending/rejected
     /// piece the admin has not signed off on never reaches the real system.
@@ -94,6 +94,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Acquisition
             await SaveAboutAsync(companyRef, profile, now, ct);
             var synced = await SyncContentAsync(companyRef, providerId, null, ct);
 
+            await PublishLiveAsync(companyRef, now, ct);
+
             await providerRef.UpdateAsync(new Dictionary<string, object>
             {
                 ["eyEricCompanyId"] = companyRef.Id,
@@ -103,6 +105,34 @@ namespace AiProductivityCoach.Api.AiPublishing.Acquisition
             }, cancellationToken: ct);
 
             return new CompanySendResult(companyRef.Id, slug, created, synced);
+        }
+
+        /// <summary>
+        /// "Send to EY ERIC" puts the profile live (it appears under /providers). Only for an unclaimed, admin-created
+        /// profile: one that a real publisher account has taken over keeps its own review workflow and is never published here.
+        /// </summary>
+        private static async Task PublishLiveAsync(DocumentReference companyRef, Timestamp now, CancellationToken ct)
+        {
+            var companyDoc = await companyRef.GetSnapshotAsync(ct);
+            var data = companyDoc.ToDictionary();
+
+            if (FirestoreApi.GetString(data, "ownerUid").Length > 0) return;
+
+            var snapshot = await ApprovedSnapshot.BuildAsync(companyDoc);
+            var version = data.TryGetValue("approvedVersion", out var raw) && raw is long l ? l : 0L;
+            var slug = FirestoreApi.GetString(data, "slug");
+
+            await companyRef.UpdateAsync(new Dictionary<string, object>
+            {
+                ["status"] = "published",
+                ["moderationState"] = "approved",
+                ["approvedSnapshot"] = snapshot,
+                ["approvedSlug"] = slug,
+                ["approvedVersion"] = version + 1,
+                ["approvedAt"] = now,
+                ["approvedBy"] = "ai-publishing-admin",
+                ["updatedAt"] = now
+            }, cancellationToken: ct);
         }
 
         public async Task<CompanySendStatus> GetStatusAsync(string providerId, CancellationToken ct)

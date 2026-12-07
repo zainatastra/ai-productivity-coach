@@ -21,6 +21,10 @@ not exist yet). The key shown in the plugin settings must be the same one the se
 - `includes/preview.php` – the preview page
 - `../backups/ai-publishing-connector-1.11.0.php` – the version that was live before the preview was added
 
+## 1.15.0: "Send to MIDRANGE" publishes the profile
+
+When the engine sends a profile with `publish: true`, the connector sets the `anbieter` post to *publish* and `anbieter_freigegeben` to `1`, so it appears under `/anbieter/` right away. Upload this version instead of 1.14.0.
+
 ## 1.14.0: existing company logins stay on MIDRANGE
 
 If the invited email already has a company login, the same screen asks for that password and the engine checks it (needs `Firebase:WebApiKey` on the server). Other account kinds still sign in on the platform. Upload this version instead of 1.13.0.

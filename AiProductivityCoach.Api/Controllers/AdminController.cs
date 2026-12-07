@@ -1060,40 +1060,8 @@ namespace AiProductivityCoach.Api.Controllers
                 .ToList();
         }
 
-        private async Task<Dictionary<string, object>> BuildApprovedSnapshotAsync(DocumentSnapshot companyDoc)
-        {
-            var data = companyDoc.ToDictionary();
-
-            var company = new Dictionary<string, object>
-            {
-                { "id", companyDoc.Id },
-                { "name", GetString(data, "name") },
-                { "slug", GetString(data, "slug") },
-                { "shortDescription", GetString(data, "shortDescription") },
-                { "websiteUrl", GetString(data, "websiteUrl") },
-                { "email", GetString(data, "email") },
-                { "phone", GetString(data, "phone") },
-                { "address", GetString(data, "address") },
-                { "categories", GetStringList(data, "categories") },
-                { "logoUrl", GetString(data, "logoUrl") },
-                { "bannerUrl", GetString(data, "bannerUrl") }
-            };
-
-            var aboutDoc = await companyDoc.Reference.Collection("about").Document("profile").GetSnapshotAsync();
-
-            return new Dictionary<string, object>
-            {
-                { "company", company },
-                { "about", aboutDoc.Exists ? ToFirestoreSafeDictionary(aboutDoc) : new Dictionary<string, object>() },
-                { "posts", await ReadSubcollectionForSnapshotAsync(companyDoc.Reference, "posts") },
-                { "whitepapers", await ReadSubcollectionForSnapshotAsync(companyDoc.Reference, "whitepapers") },
-                { "products", await ReadSubcollectionForSnapshotAsync(companyDoc.Reference, "products") },
-                { "contacts", await ReadSubcollectionForSnapshotAsync(companyDoc.Reference, "contacts") },
-                { "appointments", await ReadSubcollectionForSnapshotAsync(companyDoc.Reference, "appointments") },
-                { "webinars", await ReadSubcollectionForSnapshotAsync(companyDoc.Reference, "webinars") },
-                { "events", await ReadSubcollectionForSnapshotAsync(companyDoc.Reference, "events") }
-            };
-        }
+        private static Task<Dictionary<string, object>> BuildApprovedSnapshotAsync(DocumentSnapshot companyDoc) =>
+            AiProductivityCoach.Api.AiPublishing.Acquisition.ApprovedSnapshot.BuildAsync(companyDoc);
 
         private async Task<List<object>> ReadSubcollectionForSnapshotAsync(
             DocumentReference companyRef,

@@ -20,9 +20,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Acquisition
     /// produce yet (the PDF side is a separate, later phase) - only the text content and the link
     /// back to the provider are synced for now, by the user's explicit choice.
     ///
-    /// Always created as a draft, and the real site's own approval flag (anbieter_freigegeben) is
-    /// always left at "0" and never touched again on update - the client's own moderation stays in
-    /// control, same rule as <see cref="EyEricCompanyAdapter"/>.
+    /// The profile is published right away (the connector sets the post to "publish" and the site's own
+    /// approval flag anbieter_freigegeben to "1"), so it shows in /anbieter/.
     /// </summary>
     public sealed class MidrangeCompanyAdapter : ICompanyPublishAdapter
     {
@@ -68,7 +67,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Acquisition
                 ["address"] = profile.Address,
                 ["categories"] = profile.Categories,
                 ["logoUrl"] = FirestoreApi.GetString(data, "logoUrl"),
-                ["bannerUrl"] = FirestoreApi.GetString(data, "headerImageUrl")
+                ["bannerUrl"] = FirestoreApi.GetString(data, "headerImageUrl"),
+                ["publish"] = true
             };
 
             var result = await PostAsync("/wp-json/aipc/v1/anbieter", payload, ct);

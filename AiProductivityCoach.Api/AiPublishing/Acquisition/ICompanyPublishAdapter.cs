@@ -12,10 +12,8 @@ namespace AiProductivityCoach.Api.AiPublishing.Acquisition
     /// <summary>
     /// Bridges one AI Publishing provider (collection <c>ai_providers</c>, the engine's own private
     /// workspace) onto a real, platform-owned directory record. Spec section 9: "MIDRANGE built
-    /// behind an adapter interface, EY ERIC first". Every implementation must only ever write a
-    /// private, non-public record - nothing here may approve, publish or otherwise make the result
-    /// visible on the live site; that stays a separate, deliberate admin action on the target
-    /// platform's own review flow.
+    /// behind an adapter interface, EY ERIC first". Sending is the admin's explicit "publish" action:
+    /// the profile goes live on the target platform. Content pieces are only mirrored once the admin has approved them.
     /// </summary>
     public interface ICompanyPublishAdapter
     {
