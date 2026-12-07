@@ -27,3 +27,22 @@ public class PdfBlurTests
         Assert.Null(PdfImage.BlurredCover(null, 1));
     }
 }
+
+public class PdfImageFetchTests
+{
+    private sealed class NoHttp : System.Net.Http.IHttpClientFactory
+    {
+        public System.Net.Http.HttpClient CreateClient(string name) => throw new InvalidOperationException("must not be called");
+    }
+
+    [Theory]
+    [InlineData("https://127.0.0.1/a.png")]
+    [InlineData("https://10.0.0.5/a.png")]
+    [InlineData("https://192.168.1.2/a.png")]
+    [InlineData("https://169.254.169.254/latest/meta-data")]
+    [InlineData("https://[::1]/a.png")]
+    public async Task Private_addresses_are_never_fetched(string url)
+    {
+        Assert.Null(await PdfImage.TryFetchAsync(new NoHttp(), url, null));
+    }
+}

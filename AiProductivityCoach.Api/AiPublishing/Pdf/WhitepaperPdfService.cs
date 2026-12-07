@@ -403,12 +403,46 @@ namespace AiProductivityCoach.Api.AiPublishing.Pdf
             }
         }
 
+        /// <summary>Only public internet addresses are fetched, never this server's own network (loopback, private ranges).</summary>
+        private static async Task<bool> IsPublicHostAsync(string host, CancellationToken ct)
+        {
+            try
+            {
+                var addresses = System.Net.IPAddress.TryParse(host, out var literal)
+                    ? new[] { literal }
+                    : await System.Net.Dns.GetHostAddressesAsync(host, ct);
+
+                return addresses.Length > 0 && addresses.All(IsPublicAddress);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static bool IsPublicAddress(System.Net.IPAddress ip)
+        {
+            if (System.Net.IPAddress.IsLoopback(ip) || ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6Multicast) return false;
+            if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+            if (ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) return !ip.Equals(System.Net.IPAddress.IPv6None) && !ip.Equals(System.Net.IPAddress.IPv6Any);
+
+            var b = ip.GetAddressBytes();
+            return !(b[0] == 10 || b[0] == 0 || b[0] == 127 ||
+                     (b[0] == 172 && b[1] is >= 16 and <= 31) ||
+                     (b[0] == 192 && b[1] == 168) ||
+                     (b[0] == 169 && b[1] == 254) ||
+                     (b[0] == 100 && b[1] is >= 64 and <= 127) ||
+                     b[0] >= 224);
+        }
+
         public static async Task<byte[]?> TryFetchAsync(IHttpClientFactory http, string? url, ILogger? logger, CancellationToken ct = default)
         {
             if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return null;
 
             try
             {
+                if (!await IsPublicHostAsync(uri.Host, ct)) return null;
+
                 var client = http.CreateClient();
                 client.Timeout = TimeSpan.FromSeconds(25);
                 var bytes = await client.GetByteArrayAsync(uri, ct);

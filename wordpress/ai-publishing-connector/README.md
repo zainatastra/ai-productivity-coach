@@ -21,6 +21,12 @@ not exist yet). The key shown in the plugin settings must be the same one the se
 - `includes/preview.php` – the preview page
 - `../backups/ai-publishing-connector-1.11.0.php` – the version that was live before the preview was added
 
+## 1.17.0: security hardening
+
+- The API key now only works on this plugin's own routes (`/wp-json/aipc/v1/...`). Before, it let the connector act as the chosen administrator on the whole WordPress REST API.
+- `link-user` no longer hands a profile that already belongs to another user to someone else (answers 409).
+- On the "you already have an account" screen the person now also chooses a separate MIDRANGE password. The password of the engine login is only used to prove who they are and is no longer reused on MIDRANGE.
+
 ## 1.16.0: cover pictures on MIDRANGE pages
 
 The engine now sends each piece's cover picture (`imageUrl`). The connector sets it as the featured image and fills the image field of the post type's ACF field group (a picture someone chose by hand is never replaced). Upload this version instead of 1.15.0.

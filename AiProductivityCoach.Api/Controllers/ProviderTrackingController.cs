@@ -50,7 +50,12 @@ namespace AiProductivityCoach.Api.Controllers
 
             if (normalized.Length is 0 or > 120 || !TrackKinds.IsValid(kind)) return NoContent();
             if (TrackKinds.IsPiece(kind) && !StatsStore.IsSafeId(pieceId)) return NoContent();
-            if (!AttemptLimiter.Allow($"track-ip:{ClientIp.Of(HttpContext)}", 240, TimeSpan.FromHours(1))) return NoContent();
+            var ip = ClientIp.Of(HttpContext);
+            if (!AttemptLimiter.Allow($"track-ip:{ip}", 240, TimeSpan.FromHours(1))) return NoContent();
+
+            // The same visitor opening the same page again and again counts a few times at most per half hour,
+            // so the numbers cannot be pumped up with a loop.
+            if (!AttemptLimiter.Allow($"track-page:{ip}:{normalized}:{kind}:{pieceId}", 3, TimeSpan.FromMinutes(30))) return NoContent();
 
             try
             {

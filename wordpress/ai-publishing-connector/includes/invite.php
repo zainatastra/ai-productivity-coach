@@ -55,6 +55,8 @@ function aipc_inv_t($key, $lang)
         'ex_intro'     => ['de' => 'Sie haben bereits ein Konto. Geben Sie Ihr Passwort ein, um die Einladung für %s anzunehmen.', 'en' => 'You already have an account. Enter your password to accept the invitation for %s.'],
         'ex_submit'    => ['de' => 'Einladung annehmen', 'en' => 'Accept invitation'],
         'err_wrong_pw' => ['de' => 'Das Passwort ist nicht korrekt.', 'en' => 'The password is not correct.'],
+        'ex_newpw'     => ['de' => 'Neues MIDRANGE-Passwort', 'en' => 'New MIDRANGE password'],
+        'ex_newpw_hint' => ['de' => 'Für Ihren Zugang auf MIDRANGE legen Sie ein eigenes Passwort fest (mindestens 10 Zeichen mit Buchstaben und Zahlen). Es ist unabhängig von Ihrem bisherigen Passwort.', 'en' => 'Choose a separate password for your MIDRANGE login (at least 10 characters with letters and numbers). It is independent of your current password.'],
         'forgot'       => ['de' => 'Passwort vergessen?', 'en' => 'Forgot your password?'],
         'wp_exists_title' => ['de' => 'Ihr Konto wurde erstellt', 'en' => 'Your account was created'],
         'wp_exists_help'  => ['de' => 'Für diese E-Mail-Adresse gibt es auf MIDRANGE bereits einen Zugang. Bitte melden Sie sich mit Ihren bisherigen MIDRANGE-Zugangsdaten an.', 'en' => 'This email address already has a MIDRANGE login. Please sign in with your existing MIDRANGE credentials.'],
@@ -310,6 +312,9 @@ function aipc_inv_existing_form($token, $info, $lang, $error = '')
     $h .= '<div class="aipc-inv-field"><label for="aipc-inv-pw">' . esc_html(aipc_inv_t('password', $lang)) . '</label>'
         . '<div class="aipc-inv-pw"><input id="aipc-inv-pw" name="password" type="password" required autocomplete="current-password">'
         . '<button type="button" class="aipc-inv-toggle" data-show="' . esc_attr(aipc_inv_t('show', $lang)) . '" data-hide="' . esc_attr(aipc_inv_t('hide', $lang)) . '">' . esc_html(aipc_inv_t('show', $lang)) . '</button></div></div>';
+    $h .= '<div class="aipc-inv-field"><label for="aipc-inv-npw">' . esc_html(aipc_inv_t('ex_newpw', $lang)) . '</label>'
+        . '<input id="aipc-inv-npw" name="wp_password" type="password" required autocomplete="new-password">'
+        . '<p class="aipc-inv-help">' . esc_html(aipc_inv_t('ex_newpw_hint', $lang)) . '</p></div>';
     $h .= '<button class="aipc-inv-btn" type="submit">' . esc_html(aipc_inv_t('ex_submit', $lang)) . '</button>';
     $h .= '</form>';
     if (!empty($info['signInUrl'])) {
@@ -371,11 +376,14 @@ function aipc_inv_serve($token)
                 $error = '';
                 if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pw = isset($_POST['password']) ? (string) wp_unslash($_POST['password']) : '';
+                    $wp_pw = isset($_POST['wp_password']) ? (string) wp_unslash($_POST['wp_password']) : '';
 
                     if (!isset($_POST['_aipc_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_aipc_nonce'])), 'aipc_invite')) {
                         $error = aipc_inv_t('err_nonce', $lang);
                     } elseif ($pw === '') {
                         $error = aipc_inv_t('err_wrong_pw', $lang);
+                    } elseif (!aipc_inv_password_ok($wp_pw)) {
+                        $error = aipc_inv_t('err_weak', $lang);
                     } else {
                         list($code, $data) = aipc_inv_api('POST', '/api/ai/invitations/accept-midrange-existing', [
                             'token'    => $token,
@@ -385,7 +393,7 @@ function aipc_inv_serve($token)
                         if ($code === 200 && is_array($data)) {
                             $provider_id = isset($data['providerId']) ? (string) $data['providerId'] : (isset($info['providerId']) ? (string) $info['providerId'] : '');
                             $name = isset($data['fullName']) && $data['fullName'] !== '' ? (string) $data['fullName'] : current(explode('@', $email));
-                            $made = aipc_inv_create_account($provider_id, $email, $name, $pw);
+                            $made = aipc_inv_create_account($provider_id, $email, $name, $wp_pw);
 
                             if ($made['state'] === 'logged_in' && $made['user'] instanceof WP_User) {
                                 wp_clear_auth_cookie();

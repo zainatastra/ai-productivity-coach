@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Publishing Connector
  * Description: Lets the AI Publishing connector authenticate to the REST API with a custom X-API-Key header instead of the Authorization header, so it works behind server-level Basic Auth protection. Generates its own secret key, independent of your WordPress login password. Built for the real MIDRANGE "Provider" structure already on this site (no new post types registered). Since 1.12.0 it also serves the private preview page /ai-vorschau/ for invited company contacts. Since 1.14.0 it serves the account screen /ai-einladung/ where an invited MIDRANGE contact creates their MIDRANGE account.
- * Version: 1.16.0
+ * Version: 1.17.0
  * Author: AI Publishing Engine
  */
 
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 
 define('AIPC_OPTION_KEY', 'aipc_api_key');
 define('AIPC_OPTION_USER_ID', 'aipc_auth_user_id');
-define('AIPC_VERSION', '1.16.0');
+define('AIPC_VERSION', '1.17.0');
 // Where the preview page asks for its content (change it on the settings page if the AI Publishing server moves).
 define('AIPC_DEFAULT_API', 'https://ai-productivity-coach-mlnn.onrender.com');
 
@@ -72,7 +72,7 @@ function aipc_render_settings_page() {
         </form>
 
         <h2>Act as user</h2>
-        <p>Choose which administrator account the connector acts as when it authenticates with the key above.</p>
+        <p>Choose which administrator account the connector acts as when it authenticates with the key above. The key only works on this plugin's own routes (<code>/wp-json/aipc/v1/</code>), not on the rest of the WordPress REST API.</p>
         <form method="post">
             <?php wp_nonce_field('aipc_settings'); ?>
             <input type="hidden" name="aipc_action" value="save_user">
@@ -108,6 +108,13 @@ add_filter('rest_authentication_errors', function ($result) {
 
     $provided_key = isset($_SERVER['HTTP_X_API_KEY']) ? $_SERVER['HTTP_X_API_KEY'] : null;
     if (empty($provided_key)) {
+        return $result;
+    }
+
+    // The key only works on this plugin's own routes (since 1.17.0): a leaked key can never be used on the rest of the
+    // WordPress REST API (users, plugins, other content).
+    $route = isset($GLOBALS['wp']->query_vars['rest_route']) ? (string) $GLOBALS['wp']->query_vars['rest_route'] : '';
+    if (strpos('/' . ltrim($route, '/'), '/aipc/v1/') !== 0) {
         return $result;
     }
 
@@ -491,6 +498,12 @@ add_action('rest_api_init', function () {
             $user = get_user_by('email', $email);
             $created = false;
             $reset_url = null;
+
+            // A profile that already belongs to someone else is never silently handed to another person.
+            $current_owner = (int) get_post_meta($post_id, 'anbieter_user', true);
+            if ($current_owner && (!$user || (int) $user->ID !== $current_owner) && get_user_by('id', $current_owner)) {
+                return new WP_Error('aipc_already_linked', 'This profile already belongs to another user.', ['status' => 409]);
+            }
 
             if (!$user) {
                 $username = sanitize_user(current(explode('@', $email)), true);
